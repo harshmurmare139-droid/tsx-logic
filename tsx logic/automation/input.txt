@@ -1,1735 +1,1179 @@
 ```tsx
 import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
+export const compositionConfig = { id: 'Ch2Scene11', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
 
-export const compositionConfig = {
-  id: 'S01_PuraaniBaat',
-  durationInSeconds: 28,
-  fps: 30,
-  width: 1920,
-  height: 1080,
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
 };
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
 };
-
-const S01_PuraaniBaat: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Camera: slow push-in
-  const camScale = interpolate(frame, [0, durationInFrames], [1, 1.06], { easing: Easing.inOut(Easing.ease) });
-
-  // Quote words stagger
-  const quoteWords = ['जो', 'नदी', 'सबसे', 'गहरी', 'होती', 'है,', 'वो', 'सबसे', 'कम', 'शोर', 'करती', 'है।'];
-
-  // Beat 3: wrong meanings get stamped then crossed
-  const wrongCards = [
-    { t: 'नम्रता', d: 490 },
-    { t: 'विनम्रता', d: 520 },
-    { t: 'चुप रहो', d: 550 },
-    { t: 'डींग मत हाँको', d: 580 },
-  ];
-  const crossIn = sp(660, { damping: 14 });
-  const truthIn = sp(700, { damping: 11 });
-
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
   return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
+        <defs>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
+        </defs>
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} transform={`rotate(${f + i * 30} ${rnd(i + 40) * 1920 + 4} ${1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080) + 4})`} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+const HOME = 'M3 11L12 4l9 7M5 10v10h14V10M10 20v-6h4v6';
+const CAP = 'M2 9l10-5l10 5l-10 5zM6 11v5c3 3 9 3 12 0v-5';
+const STAR = 'M12 3l3 6h6l-5 4l2 7l-6-4l-6 4l2-7l-5-4h6z';
+const BILL = 'M5 3h14v18l-3-2l-2 2l-2-2l-2 2l-2-2l-3 2zM9 8h6M9 12h6';
+const CAL = 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4';
+const JAR = 'M7 3h10v4H7zM6 7h12v14H6zM9 13h6';
+const FLAG = 'M5 21V3h13l-3 5l3 5H5';
+
+const Scene11: React.FC = () => {
+  const f = useCurrentFrame();
+  const tilt = interpolate(f, [30, 80], [0, -12], CL) + Math.sin(f / 12) * 2;
+  const run = interpolate(f, [180, 250], [0, 1], CL);
+  const off = interpolate(f, [615, 700], [0, 620], CL);
+  return (
+    <Stage v={0} cam={0} hits={[24.7, 28]}>
       {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
+      <Pop at={0.1} out={5.4} x={960} y={620}>
+        <path d="M0 0L130 300H-130Z" fill={INK} />
+        <g transform={`rotate(${tilt})`}><rect x={-650} y={-14} width={1300} height={28} fill={INK} />
+          <g transform="translate(-520 -200)"><Card w={430} h={320} c={CORAL} /><T y={-20} s={110} c={CREAM}>2.4</T><T y={90} c={CREAM}>करोड़?</T></g>
+          <g transform="translate(520 -130)"><Card w={300} h={210} /><T y={-15} s={90}>{'<1'}</T><T y={65} s={44}>करोड़?</T></g></g></Pop>
 
-      {/* Layer 1: dynamic gradient */}
-      <AbsoluteFill style={{ background: `radial-gradient(circle at ${50 + Math.sin(frame * 0.008) * 12}% 40%, #EEF0C4 0%, #E6E9AF 55%, #D6DA98 100%)` }} />
+      <Pop at={5.5} out={8.4} x={0} y={0} from="left">
+        <path d="M200 800C600 800 500 300 960 500S1400 800 1700 300" fill="none" stroke={INK} strokeWidth={90} />
+        <path d="M200 800C600 800 500 300 960 500S1400 800 1700 300" fill="none" stroke={CREAM} strokeWidth={8} strokeDasharray="30 30" strokeDashoffset={-f * 3} /></Pop>
+      <Pop at={6} out={8.4} x={250} y={690} from="up"><Badge d={FLAG} r={130} c={MUST} /><T y={220}>शुरुआत</T></Pop>
+      <Pop at={6.6} out={8.4} x={1700} y={300}><Badge d="M9 9a3 3 0 1 1 4 3c-1 1-1 1-1 3M12 19h.01" r={110} /></Pop>
 
-      {/* Layer 2: punk collage torn-paper shapes drifting */}
-      {[0, 1, 2].map((i) => (
-        <div key={`shape-${i}`} style={{
-          position: 'absolute',
-          left: 180 + i * 620 + Math.sin(frame * 0.01 + i * 2) * 20,
-          top: 90 + i * 300 + Math.cos(frame * 0.008 + i) * 16,
-          width: 420, height: 300,
-          background: i === 1 ? '#3A3A24' : '#B5B97A',
-          opacity: 0.06,
-          transform: `rotate(${i * 14 - 10 + Math.sin(frame * 0.006 + i) * 2}deg) scale(${1 + Math.sin(frame * 0.02 + i) * 0.03})`,
-          clipPath: 'polygon(2% 6%, 30% 0%, 68% 4%, 100% 2%, 97% 40%, 100% 78%, 70% 96%, 34% 100%, 3% 94%, 0% 55%)',
-        }} />
+      <Pop at={8.5} out={15.2} x={430} y={560} r={-6} from="down"><Card w={480} h={620} /><Ic d={BILL} s={340} y={-60} /><T y={220}>महीना खर्च</T></Pop>
+      <Pop at={10.6} out={15.2} x={960} y={560}><Badge d="M6 6l12 12M18 6L6 18" r={90} c={MUST} /></Pop>
+      <Pop at={11.6} out={15.2} x={1490} y={560} r={6} from="flip"><Card w={480} h={620} c={KRAFT} /><Ic d={CAL} s={340} y={-60} /><T y={220}>कितने साल?</T></Pop>
+      <Draw at={12.4} out={15.2} d="M430 950H1490M1440 910l50 40l-50 40" c={INK} />
+
+      <Draw at={15.2} d="M300 960H1620" />
+      {([[HOME, 'कर्ज़', CORAL, 15.4], [CAP, 'पढ़ाई', MUST, 17], [STAR, 'सपने', CREAM, 18.4]] as [string, string, string, number][]).map(([d, l, c, at], i) => (
+        <Pop key={l} at={at} out={27.8} x={620} y={840 - i * 225} from="up"><Card w={520} h={200} c={c} tape={false} /><Ic d={d} s={140} x={-140} /><T x={80}>{l}</T></Pop>
+      ))}
+      <Pop at={20.2} out={24.6} x={1350 + off} y={390} from="right"><Card w={520} h={210} c={KRAFT} /><Ic d={JAR} s={150} x={-140} /><T x={80}>− बचत</T></Pop>
+      <Draw at={24.7} out={27.8} d="M940 170h60v560h-60" c={INK} w={20} />
+      <Pop at={24.7} out={27.8} x={1380} y={450} from="stamp"><Card w={640} h={380} c={CORAL} /><T y={-50} s={120} c={CREAM} h>कवर गैप</T><T y={100} c={CREAM}>जो बचा</T></Pop>
+
+      <Pop at={28} x={960} y={520} from="stamp"><circle r={340} fill={CREAM} stroke={INK} strokeWidth={14} /><T s={200}>₹1Cr</T></Pop>
+      <Pop at={28.1} x={960 + run * 0} y={940}><T s={80} h>गैप इतना?</T></Pop>
+    </Stage>
+  );
+};
+export default Scene11;
+```
+
+```tsx
+import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+
+export const compositionConfig = { id: 'Ch2Scene12', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
+
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
+};
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
+};
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
+  return (
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
+        <defs>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
+        </defs>
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+const CHECK = 'M4 13l5 5L20 6';
+const SHIELD = 'M12 3l8 3v6c0 5-4 8-8 9c-4-1-8-4-8-9V6z';
+const HOME = 'M3 11L12 4l9 7M5 10v10h14V10M10 20v-6h4v6';
+const BUILD = 'M3 21V10l9-6l9 6v11M2 21h20M8 13v5M12 13v5M16 13v5';
+const CALC = 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01';
+
+const Scene12: React.FC = () => {
+  const f = useCurrentFrame();
+  const over = interpolate(f, [100, 150], [0, 300], CL);
+  const needle = interpolate(f, [770, 815], [70, -65], CL) + Math.sin(f / 8) * 3;
+  return (
+    <Stage v={1} cam={1} hits={[1, 4, 16]}>
+      <Pop at={0.1} out={2.4} x={960} y={520}><Card w={700} h={520} /><T y={-40} s={180}>₹1Cr</T></Pop>
+      <Pop at={1} out={2.4} x={1300} y={720} from="stamp"><Badge d={CHECK} r={160} c={MUST} /></Pop>
+
+      <Draw at={2.4} out={6.5} d="M350 930H1570" />
+      <Pop at={2.5} out={6.5} x={650} y={930}><rect x={-160} y={-300} width={320} height={300} fill={CREAM} stroke={INK} strokeWidth={8} /><T y={-150} s={72}>50L</T><T y={70}>ज़रूरत</T></Pop>
+      <Pop at={2.8} out={6.5} x={1270} y={930}><rect x={-160} y={-300} width={320} height={300} fill={MUST} stroke={INK} strokeWidth={8} />
+        <rect x={-160} y={-300 - over} width={320} height={over} fill={CORAL} stroke={INK} strokeWidth={8} strokeDasharray="24 14" /><T y={-150} s={72}>1Cr</T><T y={70}>कवर</T></Pop>
+      <Pop at={4.6} out={6.5} x={1620} y={440} r={8} from="stamp"><Card w={380} h={170} c={CORAL} /><T c={CREAM} s={64} h>ज़्यादा</T></Pop>
+
+      <Pop at={6.6} out={12.8} x={960} y={560} from="down"><Card w={760} h={700} c={KRAFT} /><Ic d={HOME} s={560} /><circle cy={90 + Math.sin(f / 10) * 8} r={55} fill={CORAL} stroke={INK} strokeWidth={8} /></Pop>
+      {[0, 1, 2].map((i) => <Pop key={i} at={8 + i * 0.4} out={12.8} x={340} y={260 + i * 280}><circle r={90} fill="none" stroke={INK} strokeWidth={10} strokeDasharray="22 18" /><Draw at={8.6 + i * 0.4} d="M-55-55L55 55M55-55L-55 55" c={CORAL} w={18} /></Pop>)}
+      <Pop at={10.6} out={12.8} x={1570} y={540} from="right"><Badge d={SHIELD} r={130} /><T y={220}>छोटा कवर</T></Pop>
+
+      {[240, 420, 320, 520, 280].map((h, i) => (
+        <Pop key={i} at={13 + i * 0.25} out={18.6} x={320 + i * 320} y={560} r={(i - 2) * 3} from={i % 2 ? 'up' : 'down'}>
+          <Card w={270} h={660} c={i % 2 ? CREAM : KRAFT} /><Ic d={SHIELD} s={h * 0.5} y={-100} /><rect x={-50} y={280 - h * 0.7} width={100} height={h * 0.7} fill={i === 3 ? CORAL : OLIVE} /></Pop>
+      ))}
+      <Pop at={16} out={18.6} x={960} y={130} from="stamp"><Card w={900} h={150} c={MUST} tape={false} /><T s={68} h>सबका कवर अलग</T></Pop>
+
+      <Draw at={18.8} out={25.5} d="M300 180V900H1650" />
+      <Draw at={20.5} dur={3} out={25.5} d="M330 840C700 820 1100 700 1600 220" c={CORAL} w={24} />
+      <Pop at={19} out={25.5} x={960} y={990}><T>उम्र →</T></Pop>
+      <Pop at={19.2} out={25.5} x={300} y={120}><T>प्रीमियम</T></Pop>
+      <Pop at={21} out={25.5} x={520} y={680}><Badge d="M12 20V4M7 15l5 5l5-5" r={80} c={MUST} /></Pop>
+      <Pop at={23} out={25.5} x={1450} y={430}><Badge d="M12 4v16M7 9l5-5l5 5" r={80} c={CORAL} /></Pop>
+
+      <Pop at={25.6} out={27.4} x={960} y={720}><path d="M-420 0A420 420 0 0 1 420 0Z" fill={CREAM} stroke={INK} strokeWidth={14} /><g transform={`rotate(${needle})`}><path d="M-18 0L0-360L18 0Z" fill={INK} /></g><circle r={44} fill={CORAL} /><T y={130} s={80}>जोखिम कम</T></Pop>
+      <Pop at={25.8} out={27.4} x={320} y={300}><Badge d={BUILD} r={130} c={KRAFT} /></Pop>
+      <Pop at={27.5} x={960} y={540} r={-5} from="down"><Card w={560} h={760} c={MUST} /><Ic d={CALC} s={600} /></Pop>
+    </Stage>
+  );
+};
+export default Scene12;
+```
+
+```tsx
+import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+
+export const compositionConfig = { id: 'Ch2Scene13', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
+
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
+};
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
+};
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
+  return (
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
+        <defs>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
+        </defs>
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+const LENS = 'M10 17a7 7 0 1 0 0-14a7 7 0 0 0 0 14zM15 15l6 6';
+const NOSMOKE = 'M3 15h14v4H3zM20 15v4M3 4l18 18';
+const SHIELD = 'M12 3l8 3v6c0 5-4 8-8 9c-4-1-8-4-8-9V6zM8 12l3 3l5-6';
+
+const Scene13: React.FC = () => {
+  const f = useCurrentFrame();
+  const key = Math.floor(f / 7) % 12;
+  const grow = (at: number, h: number) => interpolate(f, [at * 30, at * 30 + 30], [0, h], CL);
+  const bars: [number, number, string, string, number][] = [[25, 210, '₹6,650', CREAM, 8], [30, 270, '₹8,550', MUST, 10.7], [40, 600, '₹19,000', CORAL, 15.1]];
+  return (
+    <Stage v={2} cam={2} hits={[15.6, 20, 26.5]}>
+      <Pop at={0.1} out={7.2} x={680} y={560} r={-4} from="down"><Card w={640} h={820} c={INK} tape={false} />
+        <rect x={-260} y={-350} width={520} height={170} fill={CREAM} /><T y={-265} s={110}>{f < 120 ? '•'.repeat(1 + (Math.floor(f / 8) % 4)) : '₹1Cr'}</T>
+        {Array.from({ length: 12 }, (_, i) => <rect key={i} x={-260 + (i % 3) * 185} y={-130 + Math.floor(i / 3) * 120 + (i === key ? 8 : 0)} width={150} height={95} rx={16} fill={i === key ? CORAL : KRAFT} />)}</Pop>
+      <Pop at={3} out={7.2} x={1400} y={380}><Badge d={SHIELD} r={150} /></Pop>
+      <Pop at={4.2} out={7.2} x={1400} y={750}><Badge d={NOSMOKE} r={150} c={MUST} /></Pop>
+
+      <Draw at={7.3} out={18.3} d="M250 880H1680" w={16} />
+      {bars.map(([age, h, val, c, at], i) => (
+        <Pop key={age} at={at} out={18.3} x={500 + i * 460} y={880}>
+          <rect x={-135} y={-grow(at, h)} width={270} height={grow(at, h)} fill={INK} transform="translate(14 0)" />
+          <rect x={-135} y={-grow(at, h)} width={270} height={grow(at, h)} fill={c} stroke={INK} strokeWidth={8} />
+          <T y={-grow(at, h) - 60} s={80}>{val}</T><T y={70}>{age} साल</T></Pop>
+      ))}
+      <Pop at={7.6} out={18.3} x={320} y={180} r={-6}><Card w={340} h={130} /><T s={52}>सालाना</T></Pop>
+
+      <Pop at={18.4} out={24.4} x={960} y={540} r={3} from="flip"><Card w={900} h={720} />
+        {[-230, -150, -70, 10, 90].map((y) => <rect key={y} x={-340} y={y} width={680 - rnd(y) * 240} height={28} fill={KRAFT} />)}<T y={240} s={60}>कैलकुलेटर</T></Pop>
+      <Pop at={20} out={24.4} x={960} y={500} r={-14} from="stamp"><rect x={-360} y={-110} width={720} height={220} fill="none" stroke={CORAL} strokeWidth={20} /><T s={130} c={CORAL} h>अंदाज़ा</T></Pop>
+      <Pop at={22.4} out={24.4} x={1420 + Math.sin(f / 9) * 60} y={650}><Ic d={LENS} s={380} /></Pop>
+
+      <Draw at={24.6} dur={1.6} d="M250 850L620 790L960 660L1560 230M1360 230H1560V430" c={INK} w={44} />
+      <Pop at={24.8} x={620} y={900}><Badge d="M4 5h16v16H4zM4 10h16" r={70} /><T y={130}>30</T></Pop>
+      <Pop at={25.4} x={1560} y={580}><T s={72}>40</T></Pop>
+      <Pop at={26.5} x={700} y={350} r={-8} from="stamp"><circle r={230} fill={CORAL} stroke={INK} strokeWidth={14} /><T y={-20} s={200} c={CREAM}>2×</T><T y={130} c={CREAM}>से ज़्यादा</T></Pop>
+    </Stage>
+  );
+};
+export default Scene13;
+```
+
+```tsx
+import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+
+export const compositionConfig = { id: 'Ch2Scene14', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
+
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
+};
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
+};
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
+  return (
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
+        <defs>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
+        </defs>
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+const HEART = 'M12 20C5 15 3 11 3 8a4.5 4.5 0 0 1 9-1a4.5 4.5 0 0 1 9 1c0 3-2 7-9 12z';
+const CAL = 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4';
+const DOC = 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7';
+const CLOCK = 'M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18zM12 7v5l4 2';
+const UP = 'M12 20V4M5 11l7-7l7 7';
+const CROSS = 'M5 5l14 14M19 5L5 19';
+const WARN = 'M12 3l10 18H2zM12 10v5M12 18h.01';
+
+const Scene14: React.FC = () => {
+  const f = useCurrentFrame();
+  const bar = interpolate(f, [830, 860], [0, 560], CL);
+  const beat = 1 + Math.max(0, Math.sin(f / 5)) * 0.08;
+  return (
+    <Stage v={3} cam={3} hits={[19.9, 27.8]}>
+      {[0, 1, 2, 3, 4, 5].map((i) => <Pop key={i} at={0.3 + i * 0.35} out={4.8} x={520 + i * 70} y={560 - i * 14} r={-18 + i * 8} from="up"><Card w={480} h={520} tape={false} /><Ic d={CAL} s={340} /></Pop>)}
+      <Pop at={2.4} out={4.8} x={1450} y={540} from="stamp"><Card w={440} h={300} c={CORAL} /><T c={CREAM} s={100}>+1 साल</T></Pop>
+      <Draw at={4.9} out={8.3} d="M200 620H1720" w={28} />
+      {Array.from({ length: 10 }, (_, i) => <Pop key={i} at={5 + i * 0.15} out={8.3} x={240 + i * 160} y={620}><circle r={46} fill={i ? CORAL : MUST} stroke={INK} strokeWidth={8} /></Pop>)}
+      <Pop at={6.4} out={8.3} x={960} y={360} from="up"><T s={120} h>अगला दशक</T></Pop>
+
+      <Pop at={8.4} out={12.8} x={560} y={560} from="left"><Card w={520} h={560} c={MUST} /><Ic d={CAL} s={300} y={-50} /><T y={190}>कम उम्र</T></Pop>
+      <Pop at={9.2} out={12.8} x={960} y={560}><Badge d="M12 4v16M4 12h16" r={80} /></Pop>
+      <Pop at={10.6} out={12.8} x={1360} y={560} from="right"><Card w={520} h={560} /><g transform={`scale(${beat})`}><Ic d={HEART} s={300} y={-50} c={CORAL} w={2.4} /></g><T y={190}>अच्छी सेहत</T></Pop>
+
+      <Pop at={12.9} out={21.7} x={400} y={540} from="down"><Card w={480} h={620} /><Ic d={DOC} s={340} y={-50} /><T y={220} s={50}>पुरानी बीमारी</T></Pop>
+      {([[UP, 'महँगा', MUST, 17, 220], [CLOCK, 'टला', KRAFT, 18.2, 540], [CROSS, 'मना', CORAL, 19.9, 860]] as [string, string, string, number, number][]).map(([d, l, c, at, y]) => (
+        <React.Fragment key={l}>
+          <Draw at={at - 0.4} out={21.7} dur={0.4} d={`M660 540C850 540 850 ${y} 1080 ${y}`} />
+          <Pop at={at} out={21.7} x={1390} y={y} from="right"><Card w={600} h={260} c={c} tape={false} /><Ic d={d} s={170} x={-160} /><T x={100} s={80}>{l}</T></Pop>
+        </React.Fragment>
       ))}
 
-      {/* Layer 3: halftone dot texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.08 }}>
-        <defs>
-          <pattern id="dots01" width="42" height="42" patternUnits="userSpaceOnUse">
-            <circle cx="6" cy="6" r="3.2" fill="#3A3A24" />
-          </pattern>
-        </defs>
-        <rect x="1250" y="0" width="670" height="1080" fill="url(#dots01)" transform={`translate(${Math.sin(frame * 0.01) * 12}, 0)`} />
-        <rect x="0" y="760" width="600" height="320" fill="url(#dots01)" />
-      </svg>
+      <Pop at={21.8} out={26.2} x={960} y={140}><T s={90} h>4 गलतियाँ</T></Pop>
+      {[0, 1, 2, 3].map((i) => <Pop key={i} at={22.2 + i * 0.3} out={26.2} x={390 + i * 380} y={580 + Math.sin(f / 12 + i) * 16} r={(i - 1.5) * 4} from="flip"><Card w={320} h={520} c={i === 0 ? CORAL : CREAM} /><Ic d={WARN} s={220} y={-60} /><T y={160} s={130}>{i + 1}</T></Pop>)}
 
-      {/* Layer 4: floating particles */}
-      {Array.from({ length: 14 }).map((_, i) => {
-        const sx = seededRandom(i + 1) * 1920;
-        const sy = seededRandom(i + 40) * 1080;
-        return (
-          <div key={`p-${i}`} style={{
-            position: 'absolute',
-            left: sx + Math.sin(frame * 0.02 + i) * 30,
-            top: (sy - frame * (0.2 + seededRandom(i) * 0.3) + 1080) % 1080,
-            width: 5 + seededRandom(i + 7) * 5, height: 5 + seededRandom(i + 7) * 5,
-            borderRadius: '50%', background: '#3A3A24', opacity: 0.14,
-          }} />
-        );
+      <Pop at={26.3} x={960} y={560} r={-3} from="down"><Card w={900} h={880} /><Ic d={HEART} s={220} y={-250} />
+        {[-60, 40, 140, 240].map((y) => <rect key={y} x={-340} y={y} width={680} height={30} fill={KRAFT} />)}
+        <rect x={-280} y={20} width={bar} height={75} fill={INK} /></Pop>
+      <Pop at={27.8} x={1500} y={300} r={12} from="stamp"><Card w={440} h={200} c={CORAL} /><T c={CREAM} s={90} h>छिपाया</T></Pop>
+    </Stage>
+  );
+};
+export default Scene14;
+```
+
+```tsx
+import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+
+export const compositionConfig = { id: 'Ch2Scene15', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
+
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
+};
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
+};
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
+  return (
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
+        <defs>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
+        </defs>
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+const CIG = 'M2 15h15v4H2zM20 15v4M22 15v4M17 11c0-3 4-2 4-6';
+const POUCH = 'M6 3h12v18H6zM6 7h12M9 12h6M9 16h6';
+const LEAF = 'M5 19C5 9 12 4 20 4c0 9-5 16-15 15zM5 19l8-8';
+const BIDI = 'M3 17l13-9l3 4l-13 8zM18 7c0-3 3-2 3-5';
+const VAPE = 'M8 9h8v12H8zM10 9V4h4v5M18 6c3 0 1-3 4-3';
+const DOC = 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7';
+const LENS = 'M10 17a7 7 0 1 0 0-14a7 7 0 0 0 0 14zM15 15l6 6';
+
+const Scene15: React.FC = () => {
+  const f = useCurrentFrame();
+  const a = interpolate(f, [490, 530], [0, 300], CL);
+  const b = interpolate(f, [600, 660], [0, 600], CL);
+  const items: [string, string, number, number, number][] = [[CIG, 'सिगरेट', 0.3, 400, 330], [POUCH, 'गुटखा', 2.5, 960, 330], [LEAF, 'पान मसाला', 3.5, 1520, 330], [BIDI, 'बीड़ी', 6.8, 660, 780], [VAPE, 'वेपिंग', 8, 1260, 780]];
+  return (
+    <Stage v={4} cam={0} hits={[8.6, 26]}>
+      {items.map(([d, l, at, x, y], i) => (
+        <Pop key={l} at={at} out={10.4} x={x} y={y} r={(i - 2) * 2} from="stamp"><Card w={440} h={360} c={i % 2 ? KRAFT : CREAM} /><Ic d={d} s={220} y={-40} /><T y={125}>{l}</T></Pop>
+      ))}
+      <Draw at={8.6} out={10.4} d="M120 120H1800V960H120Z" c={CORAL} w={22} />
+
+      <Pop at={10.5} out={15.9} x={320} y={220} r={-8}><Card w={380} h={150} c={MUST} /><T>मई 2026</T></Pop>
+      {[0, 1].map((i) => (
+        <Pop key={i} at={11.6 + i * 1.6} out={15.9} x={680 + i * 600} y={200} from="up">
+          <g transform={`rotate(${Math.sin(f / 14 + i * 2) * 7})`}><path d="M0 0V150" stroke={INK} strokeWidth={8} />
+            <path d="M-190 240L0 130L190 240V680H-190Z" fill={i ? CORAL : CREAM} stroke={INK} strokeWidth={8} /><circle cy={220} r={24} fill={BG} stroke={INK} strokeWidth={6} />
+            <Ic d={CIG} s={220} y={370} c={i ? CREAM : INK} />{!i && <path d="M-110 270L110 470" stroke={INK} strokeWidth={18} />}
+            <T y={580} s={i ? 130 : 90} c={i ? CREAM : INK}>{i ? '₹₹₹' : '₹'}</T></g></Pop>
+      ))}
+
+      <Draw at={16} out={22.9} d="M350 900H1570" w={16} />
+      <Pop at={16.2} out={22.9} x={660} y={900}><rect x={-170} y={-a} width={340} height={a} fill={CREAM} stroke={INK} strokeWidth={8} /><T y={-a - 60} s={90}>≈₹800</T><T y={70}>नॉन स्मोकर</T></Pop>
+      <Pop at={20} out={22.9} x={1260} y={900}><rect x={-170} y={-b} width={340} height={b} fill={CORAL} stroke={INK} strokeWidth={8} /><T y={-b - 60} s={90}>कई बार 2×</T><T y={70}>स्मोकर</T></Pop>
+      <Pop at={16.4} out={22.9} x={300} y={220}><Card w={360} h={130} c={MUST} /><T s={48}>30 साल · महीना</T></Pop>
+
+      <Pop at={23} x={520} y={560} r={-5} from="left"><Card w={580} h={760} /><Ic d={DOC} s={400} y={-80} /><T y={200}>नॉन स्मोकर</T></Pop>
+      <Pop at={24} x={750} y={320} from="stamp"><Badge d="M4 13l5 5L20 6" r={110} c={MUST} /></Pop>
+      <Pop at={26} x={1350} y={520} from="right"><Card w={580} h={580} c={KRAFT} /><Ic d={CIG} s={340} y={-30} /><T y={200}>बाद में पता चला</T></Pop>
+      <Pop at={26.4} x={1350 + Math.cos(f / 10) * 110} y={470 + Math.sin(f / 10) * 80}><Ic d={LENS} s={400} c={CORAL} w={2.2} /></Pop>
+      <Pop at={28.2} x={960} y={950} from="stamp"><Card w={620} h={140} c={CORAL} tape={false} /><T c={CREAM} s={70} h>क्लेम के समय?</T></Pop>
+    </Stage>
+  );
+};
+export default Scene15;
+```
+
+```tsx
+import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+
+export const compositionConfig = { id: 'Ch2Scene16', durationInSeconds: 875 / 30, fps: 30, width: 1920, height: 1080 };
+
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
+};
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
+};
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
+  return (
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
+        <defs>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
+        </defs>
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+const DROP = 'M12 3c4 6 7 9 7 12a7 7 0 0 1-14 0c0-3 3-6 7-12z';
+const PULSE = 'M2 13h5l2-7l4 13l3-9l2 3h4';
+const THY = 'M12 8v12M12 14C7 8 3 10 5 15s5 4 7-1c2 5 5 6 7 1s-2-7-7-1';
+const HEART = 'M12 20C5 15 3 11 3 8a4.5 4.5 0 0 1 9-1a4.5 4.5 0 0 1 9 1c0 3-2 7-9 12z';
+const RIBBON = 'M7 21l8-13c2-6-8-6-6 0l8 13';
+const HOME = 'M3 11L12 4l9 7M5 10v10h14V10';
+const DOC = 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7';
+const LENS = 'M10 17a7 7 0 1 0 0-14a7 7 0 0 0 0 14zM15 15l6 6';
+
+const Scene16: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
+    <Stage v={0} cam={1} hits={[1, 3.4]}>
+      <Pop at={0.1} out={2.3} x={960} y={540}><Card w={620} h={760} /><Ic d={DOC} s={480} /></Pop>
+      <Pop at={1} out={2.3} x={960} y={540} r={-18} from="stamp"><rect x={-400} y={-100} width={800} height={200} fill={CORAL} stroke={INK} strokeWidth={10} /><T s={130} c={CREAM} h>मना</T></Pop>
+      {Array.from({ length: 7 }, (_, i) => {
+        const fall = interpolate(f, [100 + i * 5, 115 + i * 5], [0, i === 6 ? 90 : 62], CL);
+        return <Pop key={i} at={2.4} out={4.9} x={420 + i * 180} y={820}><g transform={`rotate(${fall} 35 0)`}><rect x={-35} y={-360} width={70} height={360} fill={i % 2 ? MUST : CREAM} stroke={INK} strokeWidth={8} /></g></Pop>;
       })}
+      <Pop at={3.4} out={4.9} x={960} y={230} from="stamp"><Card w={800} h={160} c={CORAL} /><T c={CREAM} s={72} h>पूरी पॉलिसी दाँव पर</T></Pop>
 
-      {/* Layer 5: main content */}
-      <AbsoluteFill style={{ transform: `scale(${camScale})`, justifyContent: 'center', alignItems: 'center' }}>
+      <Pop at={5} out={15} x={960} y={140}><T s={84} h>गलती 2: बीमारी छिपाना</T></Pop>
+      {([[DROP, 'डायबिटीज़', 7], [PULSE, 'बीपी', 8.4], [THY, 'थायरॉइड', 9.6], [HEART, 'हार्ट', 11.7]] as [string, string, number][]).map(([d, l, at], i) => (
+        <Pop key={l} at={at - 1} out={15} x={330 + i * 420} y={580} r={(i - 1.5) * 3} from="up"><Card w={360} h={520} c={i % 2 ? KRAFT : CREAM} /><g transform={`scale(${1 + Math.max(0, Math.sin(f / 6 - i)) * 0.06})`}><Ic d={d} s={240} y={-60} c={i === 3 ? CORAL : INK} w={2.2} /></g><T y={170}>{l}</T></Pop>
+      ))}
 
-        {/* Beat 1: stamp header */}
-        <div style={{
-          position: 'absolute', top: 110,
-          transform: `rotate(-3deg) scale(${sp(8)})`,
-          background: '#C4483A', color: '#F4F2F2',
-          fontFamily: 'Yantra One', fontSize: 46, letterSpacing: 4,
-          padding: '14px 46px', border: '4px solid #3A3A24',
-          boxShadow: '8px 8px 0 #3A3A24',
-        }}>
-          पैसे से भी पुरानी बात
-        </div>
+      <Pop at={15.1} out={16.2} x={960} y={540} from="down"><Card w={900} h={780} />
+        {[-240, -60, 120, 300].map((y, i) => <g key={y}><rect x={-330} y={y - 45} width={90} height={90} fill="none" stroke={INK} strokeWidth={10} /><rect x={-190} y={y - 18} width={520} height={36} fill={KRAFT} />{f > 458 + i * 5 && <Ic d="M4 13l5 5L20 6" x={-285} y={y} s={120} c={OLIVE} w={3.5} />}</g>)}</Pop>
 
-        {/* Beat 2: quote card — torn paper */}
-        <div style={{
-          transform: `translateY(${interpolate(sp(50), [0, 1], [80, -20])}px) rotate(${-1.2 + Math.sin(frame * 0.03) * 0.4}deg)`,
-          opacity: interpolate(sp(50), [0, 1], [0, 1]),
-          background: '#1C1C1C', padding: '70px 90px', maxWidth: 1320,
-          clipPath: 'polygon(1% 4%, 25% 0%, 60% 3%, 99% 0%, 100% 45%, 98% 96%, 65% 100%, 28% 97%, 0% 100%, 2% 50%)',
-          boxShadow: '14px 14px 0 rgba(58,58,36,0.35)',
-        }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 22px', justifyContent: 'center' }}>
-            {quoteWords.map((w, i) => {
-              const s = sp(90 + i * 16);
-              const hot = w === 'गहरी' || w === 'शोर';
-              return (
-                <span key={i} style={{
-                  fontFamily: 'Yantra One',
-                  fontSize: 96,
-                  color: hot ? '#E6E9AF' : '#F4F2F2',
-                  borderBottom: hot ? '6px solid #C4483A' : 'none',
-                  display: 'inline-block',
-                  transform: `translateY(${interpolate(s, [0, 1], [46, 0])}px) scale(${interpolate(s, [0, 1], [0.7, 1])})`,
-                  opacity: s,
-                }}>{w}</span>
-              );
-            })}
-          </div>
-        </div>
+      <Pop at={16.3} out={25.9} x={960} y={130}><T s={84} h>गलती 3: पारिवारिक इतिहास</T></Pop>
+      <Draw at={17.6} out={25.9} d="M560 450V600H1360V450M960 600V720" w={16} />
+      <Pop at={18.4} out={25.9} x={560} y={350}><Badge d={HEART} r={130} c={f > 610 ? CORAL : CREAM} /><T y={-190}>पिता</T></Pop>
+      <Pop at={19} out={25.9} x={1360} y={350}><Badge d={RIBBON} r={130} c={f > 660 ? MUST : CREAM} /><T y={-190}>माता</T></Pop>
+      <Pop at={17.2} out={25.9} x={960} y={850} from="down"><Card w={320} h={250} /><Ic d={HOME} s={180} y={-10} /></Pop>
+      <Pop at={22.8} out={25.9} x={1530} y={820} r={-7} from="stamp"><Card w={450} h={180} c={KRAFT} /><T s={52}>कंपनी का रिकॉर्ड</T></Pop>
 
-        {/* Beat 3: wrong-meaning tags + red cross + truth */}
-        <div style={{ position: 'absolute', bottom: 130, display: 'flex', gap: 26, alignItems: 'center' }}>
-          {wrongCards.map((c, i) => (
-            <div key={i} style={{
-              position: 'relative',
-              transform: `rotate(${i % 2 === 0 ? -3 : 3}deg) scale(${sp(c.d)})`,
-              background: '#F4F2F2', color: '#000000', border: '3px solid #3A3A24',
-              fontFamily: 'Noto Sans Devanagari', fontWeight: 700, fontSize: 40,
-              padding: '12px 30px', boxShadow: '6px 6px 0 #B5B97A',
-            }}>
-              {c.t}
-              {/* red cross-out stroke */}
-              <svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, opacity: crossIn }}>
-                <line x1="4%" y1="80%" x2={`${interpolate(crossIn, [0, 1], [4, 96])}%`} y2="20%" stroke="#C4483A" strokeWidth={7} strokeLinecap="round" />
-              </svg>
-            </div>
-          ))}
-          <div style={{
-            transform: `scale(${truthIn}) rotate(2deg)`,
-            background: '#3A3A24', color: '#E6E9AF',
-            fontFamily: 'Yantra One', fontSize: 44, padding: '14px 34px',
-            boxShadow: '8px 8px 0 #C4483A',
-          }}>
-            ये सीख नहीं — सच है
-          </div>
-        </div>
-      </AbsoluteFill>
-
-      {/* Layer 6: vignette */}
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      {/* Layer 7: watermark */}
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
-    </AbsoluteFill>
+      <Pop at={26} x={960} y={560} r={-4} from="right"><Card w={720} h={720} /><Ic d={DOC} s={400} y={-70} /><T y={240} s={70}>4: इनकम प्रूफ</T></Pop>
+      <Pop at={27} x={1100 + Math.sin(f / 9) * 140} y={420}><Ic d={LENS} s={420} c={CORAL} w={2.2} /></Pop>
+    </Stage>
   );
 };
-
-export default S01_PuraaniBaat;
+export default Scene16;
 ```
 
 ```tsx
 import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
+export const compositionConfig = { id: 'Ch2Scene17', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
 
-export const compositionConfig = {
-  id: 'S02_NaalaVsNadi',
-  durationInSeconds: 28,
-  fps: 30,
-  width: 1920,
-  height: 1080,
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
 };
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
 };
-
-const S02_NaalaVsNadi: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Camera: gentle horizontal pan left→right
-  const camX = interpolate(frame, [0, durationInFrames], [22, -22], { easing: Easing.inOut(Easing.ease) });
-
-  // Naala dries up (beat: sun arrives ~ frame 380)
-  const dryUp = interpolate(frame, [380, 520], [1, 0.06], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const sunIn = sp(360, { damping: 10 });
-
-  // Jagged noisy stream path (left)
-  const jag = Array.from({ length: 16 }).map((_, i) =>
-    `${60 + i * 46},${240 + (i % 2 === 0 ? -1 : 1) * (46 + Math.sin(frame * 0.25 + i) * 14) + i * 34}`
-  ).join(' ');
-
-  // Deep river smooth waves (right)
-  const wave = (yBase: number, amp: number, speed: number, ph: number) => {
-    let d = `M 0 ${yBase}`;
-    for (let x = 0; x <= 800; x += 40) {
-      d += ` L ${x} ${yBase + Math.sin(x * 0.012 + frame * speed + ph) * amp}`;
-    }
-    return d;
-  };
-
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
   return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
-
-      <AbsoluteFill style={{ background: 'linear-gradient(120deg, #EEF0C4 0%, #E6E9AF 50%, #D2D690 100%)' }} />
-
-      {/* collage strips */}
-      {[0, 1].map((i) => (
-        <div key={i} style={{
-          position: 'absolute', left: i === 0 ? -60 : 1500, top: i === 0 ? 700 : -80,
-          width: 560, height: 460, background: '#3A3A24', opacity: 0.05,
-          transform: `rotate(${i === 0 ? 8 : -12 + Math.sin(frame * 0.007) * 2}deg)`,
-          clipPath: 'polygon(0 8%, 40% 0, 100% 6%, 94% 60%, 100% 100%, 30% 92%, 0 100%)',
-        }} />
-      ))}
-
-      {/* diagonal line texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.07 }}>
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
         <defs>
-          <pattern id="lines02" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="3" height="26" fill="#3A3A24" />
-          </pattern>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
         </defs>
-        <rect width="1920" height="1080" fill="url(#lines02)" />
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
       </svg>
-
-      {/* particles */}
-      {Array.from({ length: 12 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: seededRandom(i + 3) * 1920 + Math.sin(frame * 0.03 + i) * 24,
-          top: (seededRandom(i + 60) * 1080 + frame * 0.25) % 1080,
-          width: 6, height: 6, background: '#B5B97A', opacity: 0.5,
-          transform: `rotate(${frame * 2 + i * 30}deg)`,
-        }} />
-      ))}
-
-      <AbsoluteFill style={{ transform: `translateX(${camX}px)`, flexDirection: 'row' }}>
-
-        {/* LEFT: noisy naala card */}
-        <div style={{
-          flex: 1, margin: '90px 30px 120px 90px', position: 'relative',
-          background: '#F4F2F2', border: '4px solid #000000',
-          boxShadow: '12px 12px 0 #3A3A24',
-          transform: `rotate(-1.4deg) translateY(${interpolate(sp(20), [0, 1], [90, 0])}px)`,
-          opacity: sp(20),
-        }}>
-          <div style={{ fontFamily: 'Yantra One', fontSize: 76, color: '#000000', textAlign: 'center', marginTop: 44 }}>
-            छोटा नाला
-          </div>
-          <div style={{ fontFamily: 'Noto Sans Devanagari', fontWeight: 700, fontSize: 40, color: '#C4483A', textAlign: 'center' }}>
-            शोर ही शोर — छपाक छपाक
-          </div>
-          <svg width="800" height="620" style={{ position: 'absolute', bottom: 0, left: '50%', transform: 'translateX(-50%)', opacity: dryUp }}>
-            <polyline points={jag} fill="none" stroke="#C4483A" strokeWidth={12} strokeLinejoin="round" />
-            {/* splash particles */}
-            {Array.from({ length: 8 }).map((_, i) => (
-              <circle key={i}
-                cx={120 + i * 84 + Math.sin(frame * 0.3 + i * 2) * 10}
-                cy={300 + ((frame * 4 + i * 37) % 60) - 30 + i * 26}
-                r={5 + seededRandom(i) * 4} fill="#C4483A" opacity={0.7} />
-            ))}
-          </svg>
-          {/* sun arrives → dries */}
-          <svg width="150" height="150" style={{ position: 'absolute', top: 30, right: 30, transform: `scale(${sunIn}) rotate(${frame * 0.6}deg)` }}>
-            <circle cx="75" cy="75" r="34" fill="#C4483A" />
-            {Array.from({ length: 8 }).map((_, i) => (
-              <rect key={i} x="71" y="8" width="8" height="26" fill="#C4483A" transform={`rotate(${i * 45} 75 75)`} />
-            ))}
-          </svg>
-          <div style={{
-            position: 'absolute', bottom: 40, left: 0, right: 0, textAlign: 'center',
-            fontFamily: 'Yantra One', fontSize: 52, color: '#000000',
-            opacity: interpolate(frame, [430, 470], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
-          }}>
-            गर्मी आई — सबसे पहले सूखा
-          </div>
-        </div>
-
-        {/* VS badge */}
-        <div style={{
-          position: 'absolute', left: '50%', top: '46%', zIndex: 5,
-          transform: `translate(-50%,-50%) scale(${sp(120, { damping: 8 })}) rotate(${Math.sin(frame * 0.05) * 4}deg)`,
-          background: '#000000', color: '#E6E9AF', fontFamily: 'Yantra One',
-          fontSize: 60, padding: '18px 34px', border: '4px solid #E6E9AF',
-          boxShadow: '0 0 0 6px #000000',
-        }}>
-          VS
-        </div>
-
-        {/* RIGHT: deep river card */}
-        <div style={{
-          flex: 1, margin: '90px 90px 120px 30px', position: 'relative',
-          background: '#1C1C1C', border: '4px solid #000000',
-          boxShadow: '12px 12px 0 #B5B97A', overflow: 'hidden',
-          transform: `rotate(1.2deg) translateY(${interpolate(sp(60), [0, 1], [90, 0])}px)`,
-          opacity: sp(60),
-        }}>
-          <div style={{ fontFamily: 'Yantra One', fontSize: 76, color: '#F4F2F2', textAlign: 'center', marginTop: 44 }}>
-            गहरी नदी
-          </div>
-          <div style={{ fontFamily: 'Noto Sans Devanagari', fontWeight: 700, fontSize: 40, color: '#B5B97A', textAlign: 'center' }}>
-            शांत — पर कभी रुकती नहीं
-          </div>
-          <svg width="800" height="500" style={{ position: 'absolute', bottom: 0, left: '50%', transform: 'translateX(-50%)' }}>
-            {[0, 1, 2, 3].map((i) => (
-              <path key={i} d={wave(140 + i * 90, 16 - i * 2, 0.06 + i * 0.015, i * 1.4)}
-                fill="none" stroke={i % 2 === 0 ? '#B5B97A' : '#E6E9AF'} strokeWidth={10 - i} opacity={0.9 - i * 0.15} />
-            ))}
-          </svg>
-          <div style={{
-            position: 'absolute', bottom: 40, left: 0, right: 0, textAlign: 'center',
-            fontFamily: 'Yantra One', fontSize: 52, color: '#E6E9AF',
-            opacity: interpolate(frame, [560, 600], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
-            transform: `scale(${1 + Math.sin(frame * 0.06) * 0.015})`,
-          }}>
-            असली दौलत ऐसे बरताव करती है
-          </div>
-        </div>
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
     </AbsoluteFill>
   );
 };
 
-export default S02_NaalaVsNadi;
+const SHIELD = 'M12 3l8 3v6c0 5-4 8-8 9c-4-1-8-4-8-9V6z';
+const SLIP = 'M5 3h14v18l-3-2l-2 2l-2-2l-2 2l-2-2l-3 2zM9 8h6M9 12h6';
+const DOC = 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7';
+const BANK = 'M3 10l9-6l9 6zM5 10v9M10 10v9M14 10v9M19 10v9M3 20h18';
+const LENS = 'M10 17a7 7 0 1 0 0-14a7 7 0 0 0 0 14zM15 15l6 6';
+const USER = 'M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7';
+const WALLET = 'M3 7h18v12H3zM3 11h18M16 15h2';
+
+const Scene17: React.FC = () => {
+  const f = useCurrentFrame();
+  const infl = interpolate(f, [230, 300], [1, 2.1], CL);
+  const scan = 220 + ((f * 6) % 560);
+  return (
+    <Stage v={1} cam={2} hits={[10, 24.6]}>
+      <Pop at={0.3} out={7.5} x={960} y={300} from="up"><Badge d={SHIELD} r={200} c={MUST} /><T y={10} s={70}>बड़ा</T></Pop>
+      {([[SLIP, 'सैलरी स्लिप', 4.2], [DOC, 'ITR', 5.2], [BANK, 'बैंक स्टेटमेंट', 6]] as [string, string, number][]).map(([d, l, at], i) => (
+        <React.Fragment key={l}>
+          <Draw at={at - 0.5} dur={0.4} out={7.5} d={`M960 500L${460 + i * 500} 620`} />
+          <Pop at={at} out={7.5} x={460 + i * 500} y={800} r={(i - 1) * 4} from="down"><Card w={420} h={360} c={i === 1 ? KRAFT : CREAM} /><Ic d={d} s={210} y={-40} /><T y={125} s={50}>{l}</T></Pop>
+        </React.Fragment>
+      ))}
+
+      <Pop at={7.6} out={10.5} x={960} y={540}><g transform={`scale(${f < 300 ? infl : 0.001})`}><circle r={200} fill={CORAL} stroke={INK} strokeWidth={8} /><T c={CREAM} s={70}>आय</T></g></Pop>
+      {Array.from({ length: 14 }, (_, i) => {
+        const p = interpolate(f, [300, 314], [0, 1], CL), a = (i / 14) * Math.PI * 2;
+        return f >= 300 && f <= 315 && <rect key={i} x={960 + Math.cos(a) * 600 * p} y={540 + Math.sin(a) * 500 * p} width={70} height={40} fill={i % 2 ? CORAL : INK} />;
+      })}
+      <Pop at={7.8} out={10.5} x={960} y={950}><T s={76} h>बढ़ाकर लिखी आय</T></Pop>
+
+      <Pop at={10.6} out={22.9} x={560} y={520} r={-3} from="left"><Card w={580} h={700} /><Ic d={DOC} s={360} y={-60} /><T y={240}>फॉर्म में आय</T></Pop>
+      <Pop at={11.4} out={22.9} x={1360} y={520} r={3} from="right"><Card w={580} h={700} c={KRAFT} /><Ic d={BANK} s={360} y={-60} /><T y={240}>असली कागज़</T></Pop>
+      <Pop at={12.5} out={22.9} x={960} y={520}><Badge d="M5 9h14M5 15h14" r={110} c={MUST} /><T y={200} s={100}>?</T></Pop>
+      <Pop at={13.5} out={22.9} x={0} y={0}><rect x={260} y={scan} width={1400} height={12} fill={CORAL} opacity={0.8} /></Pop>
+      <Pop at={16} out={22.9} x={960} y={970} from="stamp"><Card w={760} h={130} c={CREAM} tape={false} /><T s={64} h>दोनों मेल खाएँ</T></Pop>
+
+      <Draw at={22.9} out={26.3} d="M450 940H1470" w={18} />
+      <Pop at={23.1} out={26.3} x={960} y={760} from="down"><Card w={900} h={340} c={MUST} tape={false} /><Ic d={SHIELD} s={220} x={-240} /><T x={100} s={90} h>बेस कवर</T></Pop>
+      {[0, 1, 2].map((i) => <Pop key={i} at={24.6 + i * 0.25} out={26.3} x={660 + i * 300} y={470} from="up"><Card w={260} h={180} c={i === 1 ? KRAFT : CREAM} tape={false} /><Ic d="M12 5v14M5 12h14" s={120} /></Pop>)}
+      <Pop at={24.6} out={26.3} x={960} y={250}><T s={70}>फिर राइडर</T></Pop>
+
+      <Pop at={26.4} x={600} y={560} r={-5} from="left"><Card w={580} h={640} /><Ic d={USER} s={360} y={-50} /><T y={220} s={64}>नॉमिनी</T></Pop>
+      <Pop at={27.6} x={1320} y={560} r={5} from="right"><Card w={580} h={640} c={CORAL} /><Ic d={WALLET} s={360} y={-50} c={CREAM} /><T y={220} s={64} c={CREAM}>पेआउट</T></Pop>
+    </Stage>
+  );
+};
+export default Scene17;
 ```
 
 ```tsx
 import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
+export const compositionConfig = { id: 'Ch2Scene18', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
 
-export const compositionConfig = {
-  id: 'S03_PaanchCheezein',
-  durationInSeconds: 28,
-  fps: 30,
-  width: 1920,
-  height: 1080,
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
 };
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
 };
-
-const S03_PaanchCheezein: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Camera: slow tilt-zoom
-  const camScale = interpolate(frame, [0, durationInFrames], [1.05, 1]);
-  const camRot = interpolate(frame, [0, durationInFrames], [-0.6, 0.6]);
-
-  // Balance sheet book flap opens
-  const bookOpen = interpolate(sp(180, { damping: 14 }), [0, 1], [0, -150]);
-
-  const chips = ['1', '2', '3', '4', '5'];
-
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
   return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
-
-      <AbsoluteFill style={{ background: `radial-gradient(circle at 30% ${60 + Math.sin(frame * 0.01) * 8}%, #F0F2C8 0%, #E6E9AF 60%, #CFD48C 100%)` }} />
-
-      {/* collage circles */}
-      {[0, 1, 2].map((i) => (
-        <div key={i} style={{
-          position: 'absolute',
-          left: [1350, 120, 800][i], top: [120, 620, -180][i],
-          width: 380 + i * 60, height: 380 + i * 60, borderRadius: '50%',
-          border: '3px dashed #3A3A24', opacity: 0.1,
-          transform: `rotate(${frame * (0.1 + i * 0.05)}deg) scale(${1 + Math.sin(frame * 0.015 + i) * 0.04})`,
-        }} />
-      ))}
-
-      {/* grid texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.06 }}>
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
         <defs>
-          <pattern id="grid03" width="64" height="64" patternUnits="userSpaceOnUse">
-            <path d="M 64 0 L 0 0 0 64" fill="none" stroke="#3A3A24" strokeWidth="2" />
-          </pattern>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
         </defs>
-        <rect width="1920" height="1080" fill="url(#grid03)" />
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
       </svg>
-
-      {/* particles */}
-      {Array.from({ length: 12 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: seededRandom(i + 11) * 1920,
-          top: (seededRandom(i + 90) * 1080 - frame * 0.3 + 1080) % 1080,
-          width: 7, height: 7, background: '#3A3A24', opacity: 0.12,
-          transform: `rotate(45deg) scale(${0.7 + Math.sin(frame * 0.05 + i) * 0.3})`,
-        }} />
-      ))}
-
-      <AbsoluteFill style={{ transform: `scale(${camScale}) rotate(${camRot}deg)`, justifyContent: 'center', alignItems: 'center' }}>
-
-        {/* Intro nameplate */}
-        <div style={{
-          position: 'absolute', top: 90, display: 'flex', gap: 24, alignItems: 'center',
-          transform: `translateY(${interpolate(sp(10), [0, 1], [-120, 0])}px)`, opacity: sp(10),
-        }}>
-          <div style={{
-            background: '#000000', color: '#E6E9AF', fontFamily: 'Yantra One',
-            fontSize: 64, padding: '12px 40px', transform: 'rotate(-2deg)',
-            boxShadow: '8px 8px 0 #C4483A',
-          }}>
-            मैं कुणाल हूँ
-          </div>
-          <div style={{
-            background: '#C4483A', color: '#F4F2F2', fontFamily: 'Inter', fontWeight: 800,
-            fontSize: 34, padding: '10px 26px', transform: `rotate(2deg) scale(${1 + Math.sin(frame * 0.08) * 0.02})`,
-            border: '3px solid #000000',
-          }}>
-            PROBUFFET HQ
-          </div>
-        </div>
-
-        {/* Balance sheet book — hidden book graphic */}
-        <div style={{ position: 'relative', width: 640, height: 420, transform: `scale(${sp(120)})`, perspective: 1200 }}>
-          {/* pages */}
-          <div style={{
-            position: 'absolute', inset: 0, background: '#F4F2F2', border: '4px solid #000000',
-            boxShadow: '12px 12px 0 #3A3A24', padding: 36,
-          }}>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} style={{
-                height: 18, marginBottom: 22, background: i % 2 === 0 ? '#B5B97A' : '#D6DA98',
-                width: `${interpolate(sp(240 + i * 14), [0, 1], [0, 88 - i * 9])}%`,
-              }} />
-            ))}
-            <div style={{
-              fontFamily: 'JetBrains Mono', fontSize: 30, color: '#C4483A', fontWeight: 700,
-              opacity: sp(330),
-            }}>
-              ASSETS − LIABILITIES = सच
-            </div>
-          </div>
-          {/* cover flap opening */}
-          <div style={{
-            position: 'absolute', inset: 0, background: '#1C1C1C', border: '4px solid #000000',
-            transformOrigin: 'left center', transform: `rotateY(${bookOpen}deg)`,
-            backfaceVisibility: 'hidden',
-            display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column', gap: 12,
-          }}>
-            <div style={{ fontFamily: 'Yantra One', fontSize: 54, color: '#E6E9AF' }}>बैलन्स शीट</div>
-            <div style={{ fontFamily: 'Noto Sans Devanagari', fontSize: 32, fontWeight: 700, color: '#9E9E9E' }}>
-              जो कोई आपको दिखाता नहीं
-            </div>
-          </div>
-        </div>
-
-        {/* 5 chips fly in */}
-        <div style={{ position: 'absolute', bottom: 150, display: 'flex', gap: 30, alignItems: 'flex-end' }}>
-          {chips.map((c, i) => {
-            const s = sp(430 + i * 22, { damping: 9 });
-            return (
-              <div key={i} style={{
-                width: 120, height: 120,
-                background: i % 2 === 0 ? '#000000' : '#3A3A24', color: '#E6E9AF',
-                fontFamily: 'Yantra One', fontSize: 74,
-                display: 'flex', justifyContent: 'center', alignItems: 'center',
-                border: '4px solid #000000', boxShadow: '7px 7px 0 #C4483A',
-                transform: `translateY(${interpolate(s, [0, 1], [220, Math.sin(frame * 0.06 + i) * 5])}px) rotate(${(i - 2) * 3}deg) scale(${s})`,
-              }}>{c}</div>
-            );
-          })}
-          <div style={{
-            marginLeft: 20, fontFamily: 'Yantra One', fontSize: 66, color: '#000000',
-            opacity: sp(560), transform: `translateX(${interpolate(sp(560), [0, 1], [60, 0])}px)`,
-          }}>
-            चीज़ें — चुपचाप ख़रीदी जाती हैं
-          </div>
-        </div>
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
     </AbsoluteFill>
   );
 };
 
-export default S03_PaanchCheezein;
+const USER = 'M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7';
+const BAG = 'M9 7L7 3h10l-2 4zM9 7c-8 5-7 14 3 14s11-9 3-14z';
+const CAL = 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4';
+const LOCK = 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4';
+const HOME = 'M3 11L12 4l9 7M5 10v10h14V10M10 20v-6h4v6';
+const HAND = 'M5 3l13 9l-6 1l-3 6z';
+
+const Scene18: React.FC = () => {
+  const f = useCurrentFrame();
+  const level = interpolate(f, [440, 520], [460, 40], CL);
+  const cx = interpolate(f, [690, 730], [1600, 720], CL);
+  const knob = interpolate(f, [830, 870], [500, 1300], CL);
+  return (
+    <Stage v={2} cam={3} hits={[8.6, 23.8]}>
+      <Pop at={0.2} out={8} x={380} y={540} from="left"><Badge d={USER} r={190} /><T y={270}>नॉमिनी</T></Pop>
+      <Draw at={3.2} out={8} d="M590 540C780 540 760 270 1040 270" w={18} />
+      <Draw at={5} out={8} d="M590 540C780 540 760 810 1040 810" w={18} />
+      <Pop at={3.6} out={8} x={1380} y={270} from="right"><Card w={640} h={400} c={MUST} /><Ic d={BAG} s={280} x={-130} /><T x={160} s={70}>एकमुश्त</T></Pop>
+      <Pop at={5.4} out={8} x={1380} y={810} from="right"><Card w={640} h={400} /><Ic d={CAL} s={250} x={-130} /><T x={160} s={70}>मासिक</T></Pop>
+
+      <Pop at={8.2} out={11.1} x={960} y={520} from="down"><Card w={720} h={820} c={KRAFT} /><Ic d={LOCK} s={460} y={-50} /><T y={300} s={60}>पहले से फिक्स</T></Pop>
+      <Pop at={11.2} out={14} x={960} y={560}><Badge d={HOME} r={320} /></Pop>
+      {[0, 1, 2, 3].map((i) => <Pop key={i} at={11.8 + i * 0.2} out={14} x={960 + Math.cos(f / 20 + i * 1.57) * 620} y={560 + Math.sin(f / 20 + i * 1.57) * 340}><Badge d="M9 9a3 3 0 1 1 4 3c-1 1-1 1-1 3M12 19h.01" r={80} c={MUST} /></Pop>)}
+
+      <Pop at={14.1} out={17.9} x={760} y={560} from="up">
+        <rect x={-260} y={-260} width={520} height={500} rx={60} fill={CREAM} stroke={INK} strokeWidth={14} />
+        <rect x={-240} y={220 - level} width={480} height={level} fill={MUST} /><T s={140}>₹</T></Pop>
+      {Array.from({ length: 12 }, (_, i) => { const p = (f * 9 + i * 50) % 600; return f > 440 && f < 525 && <circle key={i} cx={1040 + p * 0.9} cy={760 + (p * p) / 1400 + rnd(i) * 40} r={28} fill={MUST} stroke={INK} strokeWidth={5} />; })}
+      <Pop at={14.3} out={17.9} x={1500} y={340}><Badge d={USER} r={90} /><T y={160}>छोटे बच्चे</T></Pop>
+
+      {Array.from({ length: 12 }, (_, i) => (
+        <Pop key={i} at={18 + i * 0.22} out={22.5} x={450 + (i % 4) * 340} y={290 + Math.floor(i / 4) * 270} from="flip">
+          <Card w={280} h={230} tape={false} /><rect x={-140} y={-115} width={280} height={55} fill={OLIVE} /><T y={-87} s={36} c={CREAM}>{`महीना ${i + 1}`}</T>
+          <circle cy={30} r={58} fill={MUST} stroke={INK} strokeWidth={6} /><T y={30} s={64}>₹</T></Pop>
+      ))}
+
+      <Pop at={22.6} out={26.9} x={960} y={520}><Card w={1100} h={640} />
+        {[-130, 110].map((y) => <g key={y}><rect x={-420} y={y - 70} width={140} height={140} fill="none" stroke={INK} strokeWidth={12} /><rect x={-200} y={y - 25} width={580} height={50} fill={KRAFT} /></g>)}</Pop>
+      <Pop at={22.8} out={26.9} x={cx} y={450}><Ic d={HAND} s={220} c={INK} w={2.4} /></Pop>
+      <Pop at={24.4} out={26.9} x={960} y={950} from="stamp"><Card w={720} h={140} c={CORAL} tape={false} /><T c={CREAM} s={68} h>जल्दबाज़ी नहीं</T></Pop>
+
+      <Pop at={27} x={960} y={220}><T s={100} h>कितनी मुद्दत?</T></Pop>
+      <Draw at={27} d="M400 620H1520" w={34} />
+      <Pop at={27.4} x={knob} y={620}><Badge d={CAL} r={120} c={CORAL} ic={CREAM} /></Pop>
+    </Stage>
+  );
+};
+export default Scene18;
 ```
 
 ```tsx
 import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
+export const compositionConfig = { id: 'Ch2Scene19', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
 
-export const compositionConfig = {
-  id: 'S04_Disclaimer',
-  durationInSeconds: 27,
-  fps: 30,
-  width: 1920,
-  height: 1080,
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
 };
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
 };
-
-const S04_Disclaimer: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Camera: subtle orbit
-  const camX = Math.sin(frame * 0.012) * 14;
-  const camY = Math.cos(frame * 0.012) * 8;
-
-  // Stamp slam with screen shake
-  const stampS = sp(60, { damping: 8, stiffness: 200 });
-  const shake = frame > 66 && frame < 78 ? Math.sin(frame * 3) * (78 - frame) * 0.8 : 0;
-
-  const docs = [
-    { label: 'बैंक स्टेटमेंट', d: 430 },
-    { label: 'लोन', d: 470 },
-    { label: 'EMI', d: 510 },
-    { label: 'पोर्टफोलियो', d: 550 },
-  ];
-
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
   return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
-
-      <AbsoluteFill style={{ background: 'linear-gradient(160deg, #EEF0C4 0%, #E6E9AF 45%, #D2D690 100%)' }} />
-
-      {/* punk collage triangles */}
-      {[0, 1, 2, 3].map((i) => (
-        <svg key={i} width="360" height="360" style={{
-          position: 'absolute',
-          left: [40, 1520, 1180, 300][i], top: [60, 640, 60, 760][i],
-          opacity: 0.07,
-          transform: `rotate(${frame * (i % 2 === 0 ? 0.08 : -0.08) + i * 40}deg)`,
-        }}>
-          <polygon points="180,20 340,330 20,330" fill={i % 2 === 0 ? '#3A3A24' : '#C4483A'} />
-        </svg>
-      ))}
-
-      {/* concentric circle texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.08 }}>
-        {[80, 160, 240, 320].map((r) => (
-          <circle key={r} cx="1700" cy="180" r={r + Math.sin(frame * 0.04) * 6} fill="none" stroke="#3A3A24" strokeWidth="2" />
-        ))}
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
+        <defs>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
+        </defs>
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
       </svg>
-
-      {/* particles */}
-      {Array.from({ length: 12 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: (seededRandom(i + 5) * 1920 + frame * 0.4) % 1920,
-          top: seededRandom(i + 77) * 1080,
-          width: 5, height: 5, borderRadius: '50%', background: '#C4483A', opacity: 0.18,
-        }} />
-      ))}
-
-      <AbsoluteFill style={{ transform: `translate(${camX + shake}px, ${camY}px)`, justifyContent: 'center', alignItems: 'center' }}>
-
-        {/* Shield icon */}
-        <svg width="170" height="190" style={{
-          position: 'absolute', top: 80,
-          transform: `scale(${sp(10)}) translateY(${Math.sin(frame * 0.05) * 6}px)`,
-        }}>
-          <path d="M85 8 L160 40 V100 C160 150 128 175 85 186 C42 175 10 150 10 100 V40 Z"
-            fill="#3A3A24" stroke="#000000" strokeWidth="5" />
-          <path d="M52 95 L78 122 L122 66" fill="none" stroke="#E6E9AF" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round"
-            strokeDasharray="120" strokeDashoffset={interpolate(sp(120), [0, 1], [120, 0])} />
-        </svg>
-
-        {/* Stamp card */}
-        <div style={{
-          transform: `rotate(-4deg) scale(${interpolate(stampS, [0, 1], [2.4, 1])})`,
-          opacity: stampS,
-          border: '6px solid #C4483A', color: '#C4483A',
-          fontFamily: 'Yantra One', fontSize: 100, letterSpacing: 6,
-          padding: '22px 70px', background: 'rgba(244,242,242,0.85)',
-          boxShadow: '10px 10px 0 rgba(58,58,36,0.3)',
-        }}>
-          सिर्फ़ शिक्षा के लिए
-        </div>
-
-        <div style={{
-          marginTop: 34, fontFamily: 'Noto Sans Devanagari', fontWeight: 700,
-          fontSize: 44, color: '#000000', opacity: sp(200),
-          transform: `translateY(${interpolate(sp(200), [0, 1], [30, 0])}px)`,
-          background: '#F4F2F2', padding: '10px 36px', border: '3px solid #000000',
-        }}>
-          कोई पर्सनल फाइनेंशियल सलाह नहीं — बड़ा फ़ैसला = भरोसेमंद सलाहकार
-        </div>
-
-        {/* Document cards row */}
-        <div style={{ position: 'absolute', bottom: 120, display: 'flex', gap: 34 }}>
-          {docs.map((doc, i) => {
-            const s = sp(doc.d, { damping: 10 });
-            return (
-              <div key={i} style={{
-                width: 250, background: '#1C1C1C', border: '4px solid #000000',
-                boxShadow: '8px 8px 0 #B5B97A', padding: '22px 18px',
-                transform: `translateY(${interpolate(s, [0, 1], [260, 0])}px) rotate(${(i - 1.5) * 2.5}deg) scale(${1 + Math.sin(frame * 0.07 + i) * 0.012})`,
-              }}>
-                {/* mini document icon */}
-                <svg width="56" height="68" style={{ display: 'block', margin: '0 auto 14px' }}>
-                  <rect x="4" y="4" width="48" height="60" rx="4" fill="#F4F2F2" stroke="#B5B97A" strokeWidth="3" />
-                  {[18, 30, 42].map((y, k) => (
-                    <rect key={y} x="12" y={y} height="5"
-                      width={interpolate(sp(doc.d + 30 + k * 10), [0, 1], [0, 32 - k * 6])} fill="#C4483A" />
-                  ))}
-                </svg>
-                <div style={{ fontFamily: 'Noto Sans Devanagari', fontWeight: 700, fontSize: 34, color: '#F4F2F2', textAlign: 'center' }}>
-                  {doc.label}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
     </AbsoluteFill>
   );
 };
 
-export default S04_Disclaimer;
-```
+const HOME = 'M3 11L12 4l9 7M5 10v10h14V10M10 20v-6h4v6';
+const CAP = 'M2 9l10-5l10 5l-10 5zM6 11v5c3 3 9 3 12 0v-5';
+const SHIELD = 'M12 3l8 3v6c0 5-4 8-8 9c-4-1-8-4-8-9V6z';
+const FLAG = 'M5 21V3h13l-3 5l3 5H5';
+const USER = 'M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7';
+const BUILD = 'M3 21V10l9-6l9 6v11M2 21h20M8 13v5M12 13v5M16 13v5';
+const DOC = 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7';
 
-```tsx
-import React from 'react';
-
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
-
-export const compositionConfig = {
-  id: 'S05_ShorKiKharidari',
-  durationInSeconds: 28,
-  fps: 30,
-  width: 1920,
-  height: 1080,
-};
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
-};
-
-const S05_ShorKiKharidari: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Camera: pull-back
-  const camScale = interpolate(frame, [0, durationInFrames], [1.1, 1], { easing: Easing.out(Easing.ease) });
-
-  // Megaphone pulse waves
-  const megIn = sp(30, { damping: 9 });
-
-  const items = [
-    { label: 'नई गाड़ी', d: 300, x: -560, y: -190, icon: 'car' },
-    { label: 'महँगी घड़ी', d: 360, x: 560, y: -190, icon: 'watch' },
-    { label: 'रेनोवेशन', d: 420, x: -560, y: 210, icon: 'home' },
-    { label: 'इंस्टा छुट्टी', d: 480, x: 560, y: 210, icon: 'cam' },
-  ];
-
-  const icon = (name: string) => {
-    switch (name) {
-      case 'car': return (
-        <g>
-          <path d="M12 46 L24 22 H72 L86 46 H92 V64 H80 A10 10 0 0 1 60 64 H38 A10 10 0 0 1 18 64 H8 V50 Z" fill="#E6E9AF" stroke="#000000" strokeWidth="4" />
-          <circle cx="28" cy="64" r="9" fill="#000000" /><circle cx="70" cy="64" r="9" fill="#000000" />
-        </g>);
-      case 'watch': return (
-        <g>
-          <rect x="36" y="4" width="28" height="20" fill="#B5B97A" /><rect x="36" y="66" width="28" height="20" fill="#B5B97A" />
-          <circle cx="50" cy="45" r="26" fill="#E6E9AF" stroke="#000000" strokeWidth="4" />
-          <line x1="50" y1="45" x2="50" y2="30" stroke="#000000" strokeWidth="4" strokeLinecap="round" transform={`rotate(${frame * 3} 50 45)`} />
-        </g>);
-      case 'home': return (
-        <g>
-          <path d="M50 8 L92 44 H80 V84 H20 V44 H8 Z" fill="#E6E9AF" stroke="#000000" strokeWidth="4" />
-          <rect x="42" y="56" width="16" height="28" fill="#C4483A" />
-          <path d="M64 20 l4 -8 l4 8 l8 2 l-8 4 l-4 8 l-4 -8 l-8 -4 Z" fill="#C4483A" transform={`scale(${0.9 + Math.sin(frame * 0.2) * 0.15})`} />
-        </g>);
-      default: return (
-        <g>
-          <rect x="10" y="22" width="80" height="58" rx="10" fill="#E6E9AF" stroke="#000000" strokeWidth="4" />
-          <circle cx="50" cy="51" r="17" fill="none" stroke="#000000" strokeWidth="5" />
-          <circle cx="78" cy="34" r="4" fill="#C4483A" />
-        </g>);
-    }
-  };
-
+const Scene19: React.FC = () => {
+  const f = useCurrentFrame();
+  const walk = interpolate(f, [30, 165], [260, 1600], CL);
+  const bar = (at: number, w: number) => interpolate(f, [at * 30, at * 30 + 40], [0, w], CL);
+  const dec = interpolate(f, [590, 660], [500, 1250], CL);
   return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
+    <Stage v={3} cam={0} hits={[13.2, 21.6]}>
+      <Draw at={0.2} out={6.1} d="M260 680H1660" w={24} />
+      {([[HOME, 600], [CAP, 1060], [FLAG, 1620]] as [string, number][]).map(([d, x], i) => <Pop key={x} at={0.8 + i * 0.7} out={6.1} x={x} y={480} from="up"><Badge d={d} r={110} c={i === 2 ? CORAL : CREAM} /></Pop>)}
+      <Pop at={1} out={6.1} x={walk} y={680}><Badge d={SHIELD} r={85} c={MUST} /></Pop>
+      <Pop at={3} out={6.1} x={960} y={900}><T s={76} h>ज़िम्मेदारी पूरी होने तक</T></Pop>
 
-      <AbsoluteFill style={{ background: `radial-gradient(circle at 50% ${45 + Math.sin(frame * 0.015) * 6}%, #F0F2C8 0%, #E6E9AF 55%, #CBD084 100%)` }} />
-
-      {/* punk collage ripped strips */}
-      {[0, 1].map((i) => (
-        <div key={i} style={{
-          position: 'absolute', left: -100, top: i === 0 ? 100 : 830,
-          width: 2200, height: 90, background: i === 0 ? '#3A3A24' : '#C4483A', opacity: 0.06,
-          transform: `rotate(${i === 0 ? -3 : 2.4}deg) translateX(${Math.sin(frame * 0.01 + i) * 24}px)`,
-          clipPath: 'polygon(0 20%, 6% 0, 15% 30%, 28% 5%, 42% 28%, 55% 0, 70% 25%, 84% 4%, 100% 22%, 100% 80%, 88% 100%, 70% 74%, 52% 100%, 34% 78%, 16% 100%, 0 82%)',
-        }} />
+      {([['होम लोन', HOME, 1200, CORAL, 6.4, 270], ['बच्चे', CAP, 900, MUST, 8.6, 520], ['कवर', SHIELD, 1200, CREAM, 11.2, 770]] as [string, string, number, string, number, number][]).map(([l, d, w, c, at, y]) => (
+        <Pop key={l} at={at} out={15.4} x={0} y={0}>
+          <g transform={`translate(230 ${y})`}><Badge d={d} r={90} /><T y={135} s={44}>{l}</T></g>
+          <rect x={414} y={y - 56} width={bar(at, w)} height={140} fill={INK} /><rect x={400} y={y - 70} width={bar(at, w)} height={140} fill={c} stroke={INK} strokeWidth={8} />
+          <T x={400 + w + 120} y={y} s={70}>{w === 900 ? '15 साल' : '20 साल'}</T></Pop>
       ))}
+      <Draw at={13.2} out={15.4} d="M1600 160V900" c={INK} w={14} />
 
-      {/* sound-wave arc texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.09 }}>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <circle key={i} cx="960" cy="540" r={((frame * 3 + i * 90) % 480) + 120}
-            fill="none" stroke="#C4483A" strokeWidth="3"
-            opacity={1 - (((frame * 3 + i * 90) % 480) / 480)} />
-        ))}
-      </svg>
+      <Draw at={15.6} out={19.1} d="M250 640H1670" w={20} />
+      {Array.from({ length: 15 }, (_, i) => <Pop key={i} at={15.6 + i * 0.05} out={19.1} x={260 + i * 100} y={640}><rect x={-5} y={-40} width={10} height={80} fill={INK} /></Pop>)}
+      <Pop at={16.4} out={19.1} x={960} y={430}><Badge d={SHIELD} r={120} c={MUST} /></Pop>
+      <Pop at={17} out={19.1} x={1160} y={820} from="down"><Card w={300} h={200} /><T s={110}>60</T></Pop>
+      <Pop at={17.7} out={19.1} x={1560} y={820} from="down"><Card w={300} h={200} c={KRAFT} /><T s={110}>65</T></Pop>
+      <Pop at={16} out={19.1} x={350} y={250}><Badge d={BUILD} r={120} /></Pop>
 
-      {/* particles */}
-      {Array.from({ length: 14 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: seededRandom(i + 21) * 1920 + Math.sin(frame * 0.04 + i * 2) * 26,
-          top: (seededRandom(i + 55) * 1080 + frame * 0.5) % 1080,
-          width: 6, height: 6, background: '#3A3A24', opacity: 0.14, borderRadius: '50%',
-        }} />
-      ))}
+      <Draw at={19.2} out={22.7} d="M500 640H1250" w={30} />
+      <Pop at={19.3} out={22.7} x={dec} y={640}><Badge d={USER} r={130} c={CORAL} ic={CREAM} /></Pop>
+      <Pop at={19.6} out={22.7} x={1560} y={640}><Badge d={BUILD} r={120} /></Pop>
+      <Draw at={21.6} out={22.7} d="M1430 510L1690 770M1690 510L1430 770" c={CORAL} w={30} />
+      <Pop at={20} out={22.7} x={960} y={250}><T s={110} h>फ़ैसला आपका</T></Pop>
 
-      <AbsoluteFill style={{ transform: `scale(${camScale})`, justifyContent: 'center', alignItems: 'center' }}>
+      <Pop at={22.8} out={26.4} x={960} y={540} from="flip"><Card w={700} h={820} /><Ic d={DOC} s={420} y={-60} /><T y={260} s={80} h>कोट समझें</T></Pop>
+      <Pop at={24} out={26.4} x={1150 + Math.sin(f / 8) * 90} y={460}><Ic d="M10 17a7 7 0 1 0 0-14a7 7 0 0 0 0 14zM15 15l6 6" s={400} c={CORAL} /></Pop>
 
-        {/* Headline */}
-        <div style={{
-          position: 'absolute', top: 84,
-          fontFamily: 'Yantra One', fontSize: 92, color: '#000000',
-          transform: `translateY(${interpolate(sp(8), [0, 1], [-130, 0])}px) rotate(-1deg)`,
-          background: '#F4F2F2', padding: '8px 44px', border: '4px solid #000000',
-          boxShadow: '10px 10px 0 #C4483A',
-        }}>
-          कमाई का काम: शोर मचाना
-        </div>
-
-        {/* Megaphone center */}
-        <svg width="300" height="240" style={{ transform: `scale(${megIn}) rotate(${-8 + Math.sin(frame * 0.09) * 4}deg)` }}>
-          <path d="M40 100 L150 55 V185 L40 140 Z" fill="#1C1C1C" stroke="#000000" strokeWidth="5" />
-          <path d="M150 55 C200 70 200 170 150 185 Z" fill="#C4483A" stroke="#000000" strokeWidth="5" />
-          <rect x="14" y="100" width="30" height="42" rx="6" fill="#3A3A24" />
-          {[0, 1, 2].map((i) => (
-            <path key={i} d={`M ${212 + i * 26} ${86 - i * 10} q 26 34 0 ${68 + i * 20}`}
-              fill="none" stroke="#000000" strokeWidth="7" strokeLinecap="round"
-              opacity={0.9 - ((frame * 0.06 + i * 0.33) % 1) * 0.9}
-              transform={`scale(${1 + ((frame * 0.06 + i * 0.33) % 1) * 0.25})`} style={{ transformOrigin: '210px 120px' }} />
-          ))}
-        </svg>
-
-        {/* speech bubble */}
-        <div style={{
-          position: 'absolute', top: 250, right: 330,
-          transform: `scale(${sp(140, { damping: 8 })}) rotate(3deg)`,
-          background: '#000000', color: '#E6E9AF', fontFamily: 'Yantra One',
-          fontSize: 44, padding: '16px 30px', borderRadius: 14,
-        }}>
-          देखो, मैं पहुँच गया!
-          <div style={{ position: 'absolute', left: -16, bottom: 12, width: 0, height: 0, borderTop: '14px solid transparent', borderBottom: '14px solid transparent', borderRight: '22px solid #000000' }} />
-        </div>
-
-        {/* 4 shor items — animated cards */}
-        {items.map((it, i) => {
-          const s = sp(it.d, { damping: 9 });
-          return (
-            <div key={i} style={{
-              position: 'absolute',
-              transform: `translate(${it.x}px, ${it.y + Math.sin(frame * 0.05 + i * 1.7) * 7}px) scale(${s}) rotate(${(i % 2 === 0 ? -1 : 1) * 3}deg)`,
-              background: '#F4F2F2', border: '4px solid #000000', width: 290, padding: '20px 0 14px',
-              boxShadow: '9px 9px 0 #3A3A24', textAlign: 'center',
-            }}>
-              <svg width="100" height="90" viewBox="0 0 100 90" style={{ display: 'block', margin: '0 auto' }}>{icon(it.icon)}</svg>
-              <div style={{ fontFamily: 'Noto Sans Devanagari', fontWeight: 800, fontSize: 38, color: '#000000' }}>{it.label}</div>
-              {/* price-burst tag */}
-              <div style={{
-                position: 'absolute', top: -22, right: -22,
-                background: '#C4483A', color: '#F4F2F2', fontFamily: 'JetBrains Mono', fontWeight: 700,
-                fontSize: 26, padding: '6px 12px', transform: `rotate(8deg) scale(${1 + Math.sin(frame * 0.15 + i) * 0.06})`,
-                clipPath: 'polygon(8% 0, 100% 6%, 92% 100%, 0 92%)',
-              }}>
-                −₹₹₹
-              </div>
-            </div>
-          );
-        })}
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-export default S05_ShorKiKharidari;
-```
-
-```tsx
-import React from 'react';
-
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
-
-export const compositionConfig = {
-  id: 'S06_SabseBadaDhokha',
-  durationInSeconds: 28,
-  fps: 30,
-  width: 1920,
-  height: 1080,
-};
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
-};
-
-const S06_SabseBadaDhokha: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Camera: slow diagonal drift
-  const camX = interpolate(frame, [0, durationInFrames], [-18, 18]);
-  const camY = interpolate(frame, [0, durationInFrames], [10, -10]);
-
-  // Equation beats
-  const eqIn = sp(430, { damping: 10 });
-  const neqSlam = sp(500, { damping: 7, stiffness: 220 });
-  const shake = frame > 505 && frame < 517 ? Math.sin(frame * 3.2) * (517 - frame) * 0.9 : 0;
-
-  return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
-
-      <AbsoluteFill style={{ background: 'linear-gradient(200deg, #EEF0C4 0%, #E6E9AF 50%, #CFD48C 100%)' }} />
-
-      {/* punk collage — torn label shapes */}
+      <Pop at={26.5} x={220} y={540} from="left"><Badge d={USER} r={120} c={MUST} /><T y={200} s={48}>एक प्रोफ़ाइल</T></Pop>
       {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} style={{
-          position: 'absolute',
-          left: seededRandom(i + 2) * 1700, top: seededRandom(i + 30) * 900,
-          width: 200 + seededRandom(i) * 160, height: 90,
-          background: i % 3 === 0 ? '#C4483A' : '#3A3A24', opacity: 0.055,
-          transform: `rotate(${(seededRandom(i + 9) - 0.5) * 40 + Math.sin(frame * 0.008 + i) * 3}deg)`,
-          clipPath: 'polygon(4% 10%, 96% 0, 100% 88%, 0 100%)',
-        }} />
+        <Pop key={i} at={26.9 + i * 0.3} x={620 + i * 270} y={560 + Math.abs(i - 2) * 40} r={(i - 2) * 6} from="up">
+          <Card w={260} h={440} c={i % 2 ? KRAFT : CREAM} /><Ic d={BUILD} s={150} y={-90} /><T y={70} s={70}>₹ ?</T></Pop>
       ))}
-
-      {/* crosshatch texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.05 }}>
-        <defs>
-          <pattern id="hatch06" width="30" height="30" patternUnits="userSpaceOnUse">
-            <path d="M0 30 L30 0 M-6 6 L6 -6 M24 36 L36 24" stroke="#000000" strokeWidth="2.4" />
-          </pattern>
-        </defs>
-        <rect width="1920" height="1080" fill="url(#hatch06)" />
-      </svg>
-
-      {/* particles */}
-      {Array.from({ length: 12 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: seededRandom(i + 44) * 1920,
-          top: (seededRandom(i + 13) * 1080 - frame * 0.35 + 1080) % 1080,
-          width: 8, height: 8, background: '#B5B97A', opacity: 0.4,
-          transform: `rotate(${frame + i * 40}deg)`,
-        }} />
-      ))}
-
-      <AbsoluteFill style={{ transform: `translate(${camX + shake}px, ${camY}px)`, justifyContent: 'center', alignItems: 'center' }}>
-
-        {/* Beat 1: price-tag icon swinging */}
-        <svg width="220" height="220" style={{
-          position: 'absolute', top: 70, left: 300,
-          transform: `rotate(${Math.sin(frame * 0.06) * 10}deg) scale(${sp(20)})`,
-          transformOrigin: '110px 20px',
-        }}>
-          <circle cx="110" cy="20" r="8" fill="#000000" />
-          <line x1="110" y1="20" x2="110" y2="58" stroke="#000000" strokeWidth="4" />
-          <path d="M70 58 H150 L176 96 L110 200 L44 96 Z" fill="#C4483A" stroke="#000000" strokeWidth="5" />
-          <circle cx="110" cy="88" r="10" fill="#E6E9AF" />
-          <text x="110" y="160" textAnchor="middle" fontFamily="Inter" fontWeight="800" fontSize="38" fill="#F4F2F2">LABEL</text>
-        </svg>
-
-        {/* Beat 1: giant typography */}
-        <div style={{ textAlign: 'center', marginTop: -120 }}>
-          {['हर', 'चीज़', 'एक', 'शोर', 'है'].map((w, i) => {
-            const s = sp(60 + i * 20, { damping: 10 });
-            return (
-              <span key={i} style={{
-                fontFamily: 'Yantra One', fontSize: 150,
-                color: w === 'शोर' ? '#C4483A' : '#000000',
-                display: 'inline-block', margin: '0 22px',
-                transform: `translateY(${interpolate(s, [0, 1], [90, 0])}px) rotate(${(i - 2) * 1.5}deg) scale(${s})`,
-                textShadow: w === 'शोर' ? '6px 6px 0 #3A3A24' : 'none',
-              }}>{w}</span>
-            );
-          })}
-          <div style={{
-            fontFamily: 'Noto Sans Devanagari', fontWeight: 700, fontSize: 46, color: '#3A3A24',
-            opacity: sp(220), transform: `translateY(${interpolate(sp(220), [0, 1], [26, 0])}px)`, marginTop: 10,
-          }}>
-            उस दर्शक के लिए, जिसे उस पैसे से ख़रीदा गया जो कुछ ख़ामोश ख़रीद सकता था
-          </div>
-        </div>
-
-        {/* audience rows — collage silhouettes clapping (micro bounce) */}
-        <div style={{ position: 'absolute', bottom: 240, display: 'flex', gap: 20 }}>
-          {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} style={{
-              width: 54, height: 68,
-              background: '#3A3A24', opacity: interpolate(sp(300 + i * 8), [0, 1], [0, 0.85]),
-              borderRadius: '27px 27px 8px 8px',
-              transform: `translateY(${Math.abs(Math.sin(frame * 0.18 + i * 0.8)) * -9}px)`,
-            }} />
-          ))}
-        </div>
-
-        {/* Beat 2: the big equation slam */}
-        <div style={{ position: 'absolute', bottom: 90, display: 'flex', alignItems: 'center', gap: 30, opacity: eqIn }}>
-          <div style={{
-            background: '#000000', color: '#F4F2F2', fontFamily: 'Yantra One', fontSize: 76,
-            padding: '10px 40px', transform: `translateX(${interpolate(eqIn, [0, 1], [-160, 0])}px) rotate(-2deg)`,
-            boxShadow: '8px 8px 0 #B5B97A',
-          }}>
-            शोर
-          </div>
-          <div style={{
-            fontFamily: 'Yantra One', fontSize: 110, color: '#C4483A',
-            transform: `scale(${interpolate(neqSlam, [0, 1], [3, 1])}) rotate(${interpolate(neqSlam, [0, 1], [30, 0])}deg)`,
-            opacity: neqSlam, textShadow: '5px 5px 0 #000000',
-          }}>
-            ≠
-          </div>
-          <div style={{
-            background: '#F4F2F2', color: '#000000', fontFamily: 'Yantra One', fontSize: 76,
-            padding: '10px 40px', border: '4px solid #000000',
-            transform: `translateX(${interpolate(eqIn, [0, 1], [160, 0])}px) rotate(2deg)`,
-            boxShadow: '8px 8px 0 #C4483A',
-          }}>
-            मंज़िल
-          </div>
-        </div>
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
-    </AbsoluteFill>
+    </Stage>
   );
 };
-
-export default S06_SabseBadaDhokha;
+export default Scene19;
 ```
 
 ```tsx
 import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
+export const compositionConfig = { id: 'Ch2Scene20', durationInSeconds: 876 / 30, fps: 30, width: 1920, height: 1080 };
 
-export const compositionConfig = {
-  id: 'S07_PichlaDarwaza',
-  durationInSeconds: 27,
-  fps: 30,
-  width: 1920,
-  height: 1080,
+const INK = '#000000', CREAM = '#F6F4E8', BG = '#8DB355', OLIVE = '#3F5A24', MUST = '#F2C53D', CORAL = '#E4572E', KRAFT = '#D8C59A';
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+const rnd = (n: number) => { const x = Math.sin(n * 9999) * 10000; return x - Math.floor(x); };
+
+const Pop = ({ at = 0, out = 99, x = 0, y = 0, r = 0, from = 'pop', children }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  const s = spring({ frame: f - at * fps, fps, config: { damping: 11, stiffness: 150, mass: 0.6 } });
+  const k = 1 - s, j = (rnd(Math.floor(f / 5) + x + y) - 0.5) * 1.4;
+  const dx = from === 'left' ? -1100 * k : from === 'right' ? 1100 * k : 0;
+  const dy = from === 'up' ? -800 * k : from === 'down' ? 800 * k : 0;
+  const sc = from === 'stamp' ? Math.max(0.05, 1 + 1.5 * k) : from === 'pop' ? Math.max(0.001, s) : 1;
+  const sx = from === 'flip' ? Math.max(0.001, s) : sc;
+  const op = interpolate(f, [out * fps - 8, out * fps], [1, 0], CL);
+  return <g opacity={op} transform={`translate(${x + dx} ${y + dy}) rotate(${r + j}) scale(${sx} ${sc})`}>{children}</g>;
 };
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
+const Card = ({ w, h, c = CREAM, tape = true }: any) => {
+  const p = (i: number, y: number) => `${-w / 2 + (w * i) / 18} ${y + rnd(i + w + y) * 16 - 8}`;
+  const d = 'M' + Array.from({ length: 19 }, (_, i) => p(i, -h / 2)).concat(Array.from({ length: 19 }, (_, i) => p(18 - i, h / 2))).join('L') + 'Z';
+  return (<g><path d={d} fill={INK} transform="translate(14 16)" /><path d={d} fill={c} stroke={INK} strokeWidth={4} />
+    {tape && <rect x={-80} y={-h / 2 - 24} width={160} height={46} fill={KRAFT} opacity={0.9} transform={`rotate(-5 0 ${-h / 2})`} />}</g>);
 };
-
-const S07_PichlaDarwaza: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Camera: slow zoom-out + tilt
-  const camScale = interpolate(frame, [0, durationInFrames], [1.08, 1]);
-  const camRot = Math.sin(frame * 0.008) * 0.8;
-
-  // Coins escaping through back door — looping stream
-  const coins = Array.from({ length: 9 }).map((_, i) => {
-    const prog = ((frame * 0.02 + i * 0.11) % 1);
-    return {
-      x: 1310 + prog * 520,
-      y: 660 + Math.sin(prog * Math.PI) * -70 + prog * 90,
-      op: prog < 0.85 ? 1 : (1 - prog) / 0.15,
-      r: 26 - i * 0.6,
-    };
-  });
-
+const T = ({ children, x = 0, y = 0, s = 56, c = INK, h = false }: any) => (
+  <text x={x} y={y} fill={c} fontSize={s * 0.85} fontWeight={h ? 400 : 900} fontFamily={h ? "'Yantra One','Noto Sans Devanagari',sans-serif" : "'Noto Sans Devanagari','Poppins',sans-serif"} textAnchor="middle" dominantBaseline="central">{children}</text>
+);
+const Ic = ({ d, x = 0, y = 0, s = 90, c = INK, w = 1.8 }: any) => (
+  <path d={d} transform={`translate(${x - s / 2} ${y - s / 2}) scale(${s / 24})`} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+);
+const Badge = ({ d, r = 100, c = CREAM, ic = INK }: any) => (
+  <g><circle cx={10} cy={12} r={r} fill={INK} /><circle r={r} fill={c} stroke={INK} strokeWidth={6} /><Ic d={d} s={r * 1.2} c={ic} /></g>
+);
+const Draw = ({ d, at, dur = 0.7, out = 99, c = INK, w = 12 }: any) => {
+  const f = useCurrentFrame(); const { fps } = useVideoConfig();
+  if (f < at * fps || f > out * fps) return null;
+  return <path d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - interpolate(f, [at * fps, (at + dur) * fps], [0, 1], CL)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+};
+const Stage = ({ v = 0, cam = 0, hits = [], children }: any) => {
+  const f = useCurrentFrame(); const { fps, durationInFrames: D } = useVideoConfig();
+  const t = interpolate(f, [0, D], [0, 1], CL);
+  const sc = cam === 1 ? 1.06 - 0.06 * t : 1 + 0.05 * t, px = cam === 2 ? 30 - 60 * t : 0, rot = cam === 3 ? -0.8 + 1.6 * t : 0;
+  const hit = hits.reduce((a: number, h: number) => { const d = f - h * fps; return d >= 0 && d < 12 ? a + (12 - d) * Math.sin(d * 2.5) : a; }, 0);
+  const tex = ['M20 20h.01', 'M0 39H40', 'M40 0H0V40', 'M0 40L40 0', 'M5 20a15 15 0 1 0 30 0a15 15 0 1 0-30 0'];
   return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
-
-      <AbsoluteFill style={{ background: 'linear-gradient(90deg, #EEF0C4 0%, #E6E9AF 55%, #D0D48E 100%)' }} />
-
-      {/* big transparent house silhouette — the stage */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.07 }}>
-        <path d="M420 380 L960 140 L1500 380 V960 H420 Z" fill="#3A3A24" transform={`translateY(${Math.sin(frame * 0.02) * 6}px)`} />
-      </svg>
-
-      {/* torn corner collage */}
-      {[0, 1].map((i) => (
-        <div key={i} style={{
-          position: 'absolute', left: i === 0 ? -80 : 1620, top: i === 0 ? -60 : 700,
-          width: 420, height: 420, background: '#C4483A', opacity: 0.06,
-          transform: `rotate(${i === 0 ? 12 : -18}deg)`,
-          clipPath: 'polygon(0 0, 100% 8%, 80% 55%, 100% 100%, 20% 90%, 0 40%)',
-        }} />
-      ))}
-
-      {/* dotted flow texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.09 }}>
-        <path d="M 1350 700 C 1550 640 1650 760 1850 720" fill="none" stroke="#3A3A24" strokeWidth="4"
-          strokeDasharray="4 18" strokeDashoffset={-frame * 1.6} />
-      </svg>
-
-      {/* particles */}
-      {Array.from({ length: 10 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: seededRandom(i + 17) * 1920,
-          top: (seededRandom(i + 71) * 1080 + frame * 0.3) % 1080,
-          width: 5, height: 5, borderRadius: '50%', background: '#3A3A24', opacity: 0.15,
-        }} />
-      ))}
-
-      <AbsoluteFill style={{ transform: `scale(${camScale}) rotate(${camRot}deg)` }}>
-
-        {/* Headline */}
-        <div style={{
-          position: 'absolute', top: 70, left: 0, right: 0, textAlign: 'center',
-          transform: `translateY(${interpolate(sp(10), [0, 1], [-110, 0])}px)`,
-        }}>
-          <span style={{
-            fontFamily: 'Yantra One', fontSize: 88, color: '#F4F2F2',
-            background: '#1C1C1C', padding: '10px 46px', boxShadow: '10px 10px 0 #C4483A',
-            display: 'inline-block', transform: 'rotate(-1.2deg)',
-          }}>
-            शोर = आज़ादी के जाने की आवाज़
-          </span>
-        </div>
-
-        {/* FRONT DOOR (left) — bragging */}
-        <div style={{ position: 'absolute', left: 300, top: 330, transform: `scale(${sp(80)})` }}>
-          <svg width="260" height="420">
-            <rect x="20" y="20" width="220" height="390" rx="8" fill="#3A3A24" stroke="#000000" strokeWidth="6" />
-            <rect x="48" y="52" width="164" height="150" fill="#B5B97A" opacity="0.5" />
-            <circle cx="210" cy="230" r="10" fill="#E6E9AF" />
-          </svg>
-          <div style={{
-            position: 'absolute', top: -66, left: 130,
-            transform: `scale(${sp(150, { damping: 8 })}) rotate(2deg)`,
-            background: '#F4F2F2', border: '3px solid #000000', color: '#000000',
-            fontFamily: 'Noto Sans Devanagari', fontWeight: 800, fontSize: 34,
-            padding: '10px 22px', whiteSpace: 'nowrap', boxShadow: '6px 6px 0 #3A3A24',
-          }}>
-            सब बढ़िया चल रहा है!
-          </div>
-          <div style={{ marginTop: 16, fontFamily: 'Yantra One', fontSize: 46, color: '#000000', textAlign: 'center' }}>
-            सामने का दरवाज़ा
-          </div>
-        </div>
-
-        {/* BACK DOOR (right) — coins leaking */}
-        <div style={{ position: 'absolute', left: 1240, top: 330, transform: `scale(${sp(120)})` }}>
-          <svg width="260" height="420">
-            <rect x="20" y="20" width="220" height="390" rx="8" fill="#1C1C1C" stroke="#000000" strokeWidth="6"
-              transform={`rotate(${interpolate(sp(200), [0, 1], [0, -14])} 20 410)`} />
-          </svg>
-          <div style={{ marginTop: 16, fontFamily: 'Yantra One', fontSize: 46, color: '#C4483A', textAlign: 'center' }}>
-            पिछला दरवाज़ा
-          </div>
-        </div>
-
-        {/* escaping rupee coins */}
-        {coins.map((c, i) => (
-          <svg key={i} width={c.r * 2} height={c.r * 2} style={{ position: 'absolute', left: c.x, top: c.y, opacity: c.op * interpolate(sp(230), [0, 1], [0, 1]) }}>
-            <circle cx={c.r} cy={c.r} r={c.r - 2} fill="#B5B97A" stroke="#3A3A24" strokeWidth="3" />
-            <text x={c.r} y={c.r + 9} textAnchor="middle" fontFamily="Inter" fontWeight="800" fontSize={c.r} fill="#1C1C1C">₹</text>
-          </svg>
-        ))}
-
-        {/* bottom line */}
-        <div style={{
-          position: 'absolute', bottom: 100, left: 0, right: 0, textAlign: 'center',
-          opacity: sp(430), transform: `translateY(${interpolate(sp(430), [0, 1], [40, 0])}px)`,
-        }}>
-          <span style={{
-            fontFamily: 'Noto Sans Devanagari', fontWeight: 800, fontSize: 52, color: '#000000',
-            borderBottom: '8px solid #C4483A', paddingBottom: 8,
-          }}>
-            रुपया-रुपया करके आज़ादी खिसक रही है
-          </span>
-        </div>
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-export default S07_PichlaDarwaza;
-```
-
-```tsx
-import React from 'react';
-
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
-
-export const compositionConfig = {
-  id: 'S08_CheezNo1_Ownership',
-  durationInSeconds: 28,
-  fps: 30,
-  width: 1920,
-  height: 1080,
-};
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
-};
-
-const S08_CheezNo1_Ownership: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Two-act scene: CTA (0-360) → Reveal #1 (360-840)
-  const act2 = interpolate(frame, [340, 380], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const camScale = interpolate(frame, [0, 360, 420, durationInFrames], [1, 1.03, 1.1, 1.02]);
-
-  // typing dots micro-animation
-  const dotY = (i: number) => Math.abs(Math.sin(frame * 0.22 + i * 0.9)) * -12;
-
-  const stampS = sp(400, { damping: 7, stiffness: 200 });
-  const shake = frame > 406 && frame < 420 ? Math.sin(frame * 3) * (420 - frame) * 0.9 : 0;
-
-  return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
-
-      <AbsoluteFill style={{ background: `linear-gradient(${140 + act2 * 60}deg, #F0F2C8 0%, #E6E9AF 50%, #CBD084 100%)` }} />
-
-      {/* collage postal-stamp border shapes */}
-      {[0, 1, 2].map((i) => (
-        <div key={i} style={{
-          position: 'absolute',
-          left: [90, 1480, 760][i], top: [740, 120, -140][i],
-          width: 330, height: 230, opacity: 0.07,
-          background: '#3A3A24',
-          transform: `rotate(${(i - 1) * 16 + Math.sin(frame * 0.01 + i) * 2}deg)`,
-          clipPath: 'polygon(0 12%, 8% 0, 16% 12%, 24% 0, 32% 12%, 40% 0, 48% 12%, 56% 0, 64% 12%, 72% 0, 80% 12%, 88% 0, 100% 10%, 100% 100%, 0 100%)',
-        }} />
-      ))}
-
-      {/* zigzag texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.07 }}>
+    <AbsoluteFill style={{ backgroundColor: BG, overflow: 'hidden' }}>
+      <style>{"@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@900&family=Yantra+One&display=swap');"}</style>
+      <svg width="100%" height="100%" viewBox="0 0 1920 1080">
         <defs>
-          <pattern id="zig08" width="56" height="28" patternUnits="userSpaceOnUse">
-            <polyline points="0,24 14,4 28,24 42,4 56,24" fill="none" stroke="#3A3A24" strokeWidth="3" />
-          </pattern>
+          <radialGradient id={`gl${v}`} cx={`${25 + v * 12}%`} cy="35%" r="80%"><stop offset="0%" stopColor="#B4D27E" /><stop offset="100%" stopColor={BG} /></radialGradient>
+          <radialGradient id="vg2" cx="50%" cy="50%" r="72%"><stop offset="62%" stopColor={OLIVE} stopOpacity={0} /><stop offset="100%" stopColor={OLIVE} stopOpacity={0.6} /></radialGradient>
+          <pattern id={`tx${v}`} width={40} height={40} patternUnits="userSpaceOnUse"><path d={tex[v]} fill="none" stroke={INK} strokeWidth={v === 0 ? 8 : 1.5} strokeLinecap="round" /></pattern>
         </defs>
-        <rect y="900" width="1920" height="180" fill="url(#zig08)" transform={`translateX(${-(frame * 0.8) % 56}px)`} />
-        <rect y="0" width="1920" height="120" fill="url(#zig08)" transform={`translateX(${(frame * 0.8) % 56}px)`} />
+        <rect width={1920} height={1080} fill={`url(#gl${v})`} />
+        <rect width={1920} height={1080} fill={`url(#tx${v})`} opacity={0.09} />
+        {[0, 1, 2].map((i) => <circle key={i} cx={rnd(i + v * 5) * 1920} cy={rnd(i + v * 9 + 2) * 1080} r={220 + i * 90 + Math.sin(f / 50 + i) * 20} fill="none" stroke={CREAM} strokeWidth={50} strokeDasharray="180 60" opacity={0.12} transform={`rotate(${f * 0.04 * (i + 1)} ${rnd(i + v * 5) * 1920} ${rnd(i + v * 9 + 2) * 1080})`} />)}
+        {Array.from({ length: 10 }, (_, i) => <g key={i} opacity={0.18} transform={`translate(${i % 2 ? 1920 - rnd(i + v) * 280 : rnd(i + v) * 280} ${rnd(i * 7 + v) * 1080}) rotate(${rnd(i + v * 3) * 60 - 30 + Math.sin(f / 40 + i) * 4})`}>
+          {i % 3 === 0 ? <g><rect x={-110} y={-80} width={220} height={160} fill={CREAM} />{[-50, -25, 0, 25, 50].map((y) => <path key={y} d={`M-90 ${y}H${40 + rnd(y + i) * 50}`} stroke={INK} strokeWidth={8} />)}</g> : i % 3 === 1 ? <path d="M0-90L22-28L88-28L36 12L54 76L0 38L-54 76L-36 12L-88-28L-22-28Z" fill={INK} /> : <path d="M-100 0l33-30l33 60l33-60l33 60l33-60l33 30" fill="none" stroke={INK} strokeWidth={14} />}</g>)}
+        {Array.from({ length: 26 }, (_, i) => <rect key={i} x={rnd(i + 40) * 1920} y={1080 - ((rnd(i + 70) * 1080 + f * (0.5 + rnd(i))) % 1080)} width={8} height={8} fill={CREAM} opacity={0.5} />)}
+        <g opacity={interpolate(f, [D - 12, D], [1, 0], CL)} transform={`translate(${960 + px + hit} ${540 + hit * 0.5}) rotate(${rot}) scale(${sc}) translate(-960 -540)`}>{children}</g>
+        <rect width={1920} height={1080} fill="url(#vg2)" />
+        <text x={1875} y={1050} textAnchor="end" fontSize={22} fontWeight={600} fontFamily="Inter, sans-serif" fill={INK} opacity={0.6}>ProBuffet HQ</text>
       </svg>
-
-      {/* particles */}
-      {Array.from({ length: 12 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: seededRandom(i + 33) * 1920 + Math.sin(frame * 0.03 + i) * 20,
-          top: (seededRandom(i + 8) * 1080 - frame * 0.4 + 1080) % 1080,
-          width: 6, height: 6, background: '#C4483A', opacity: 0.16, borderRadius: '50%',
-        }} />
-      ))}
-
-      <AbsoluteFill style={{ transform: `scale(${camScale}) translateX(${shake}px)`, justifyContent: 'center', alignItems: 'center' }}>
-
-        {/* ACT 1: comment CTA */}
-        <div style={{ position: 'absolute', opacity: 1 - act2, transform: `scale(${1 - act2 * 0.25})`, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 40 }}>
-          {/* chat bubble card */}
-          <div style={{
-            background: '#1C1C1C', padding: '44px 64px', borderRadius: 20, position: 'relative',
-            transform: `scale(${sp(20)}) rotate(-1deg)`, boxShadow: '12px 12px 0 #B5B97A',
-          }}>
-            <div style={{ fontFamily: 'Yantra One', fontSize: 84, color: '#F4F2F2', textAlign: 'center' }}>
-              कमेंट में लिखिये
-            </div>
-            <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 22 }}>
-              {[0, 1, 2].map((i) => (
-                <div key={i} style={{ width: 20, height: 20, borderRadius: '50%', background: '#B5B97A', transform: `translateY(${dotY(i)}px)` }} />
-              ))}
-            </div>
-            <div style={{ position: 'absolute', bottom: -26, left: 90, width: 0, height: 0, borderLeft: '20px solid transparent', borderRight: '20px solid transparent', borderTop: '30px solid #1C1C1C' }} />
-          </div>
-          {/* toggle: zaroorat vs dikhawa */}
-          <div style={{ display: 'flex', gap: 26, alignItems: 'center' }}>
-            <div style={{
-              background: '#3A3A24', color: '#E6E9AF', fontFamily: 'Yantra One', fontSize: 58,
-              padding: '14px 40px', transform: `rotate(-2deg) scale(${sp(120)})`, boxShadow: '7px 7px 0 #000000',
-            }}>
-              ज़रूरत थी?
-            </div>
-            <div style={{ fontFamily: 'Yantra One', fontSize: 64, color: '#000000', opacity: sp(160) }}>या</div>
-            <div style={{
-              background: '#C4483A', color: '#F4F2F2', fontFamily: 'Yantra One', fontSize: 58,
-              padding: '14px 40px', transform: `rotate(2deg) scale(${sp(180)}) translateY(${Math.sin(frame * 0.08) * 4}px)`,
-              boxShadow: '7px 7px 0 #000000',
-            }}>
-              दिखाना था?
-            </div>
-          </div>
-        </div>
-
-        {/* ACT 2: CHEEZ #1 reveal */}
-        <div style={{ position: 'absolute', opacity: act2, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <div style={{
-            transform: `scale(${interpolate(stampS, [0, 1], [2.6, 1])}) rotate(-3deg)`, opacity: stampS,
-            border: '8px solid #000000', background: '#F4F2F2', padding: '30px 80px',
-            boxShadow: '16px 16px 0 rgba(58,58,36,0.35)', textAlign: 'center',
-          }}>
-            <div style={{ fontFamily: 'Inter', fontWeight: 900, fontSize: 40, color: '#C4483A', letterSpacing: 10 }}>
-              चीज़ #1
-            </div>
-            <div style={{ fontFamily: 'Yantra One', fontSize: 140, color: '#000000', lineHeight: 1.1 }}>
-              मालिकाना हक़
-            </div>
-            <div style={{ fontFamily: 'Inter', fontWeight: 800, fontSize: 44, color: '#3A3A24', letterSpacing: 6 }}>
-              OWNERSHIP
-            </div>
-          </div>
-
-          {/* ownership vs saamaan mini-equation */}
-          <div style={{ display: 'flex', gap: 26, marginTop: 50, alignItems: 'center' }}>
-            <div style={{
-              background: '#1C1C1C', color: '#E6E9AF', fontFamily: 'Noto Sans Devanagari', fontWeight: 800,
-              fontSize: 44, padding: '12px 34px', transform: `scale(${sp(520)})`, boxShadow: '6px 6px 0 #B5B97A',
-            }}>
-              जो ख़ुद पैसा पैदा करे
-            </div>
-            <div style={{ position: 'relative', transform: `scale(${sp(580)})` }}>
-              <div style={{
-                background: '#F4F2F2', color: '#9E9E9E', fontFamily: 'Noto Sans Devanagari', fontWeight: 800,
-                fontSize: 44, padding: '12px 34px', border: '3px solid #9E9E9E',
-              }}>
-                सामान
-              </div>
-              <svg width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
-                <line x1="6%" y1="78%" x2={`${interpolate(sp(620), [0, 1], [6, 94])}%`} y2="22%" stroke="#C4483A" strokeWidth="8" strokeLinecap="round" />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
     </AbsoluteFill>
   );
 };
 
-export default S08_CheezNo1_Ownership;
-```
+const CAL = 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4';
+const PLUS = 'M12 5v14M5 12h14';
+const SHIELD = 'M12 3l8 3v6c0 5-4 8-8 9c-4-1-8-4-8-9V6zM8 12l3 3l5-6';
+const LENS = 'M10 17a7 7 0 1 0 0-14a7 7 0 0 0 0 14zM15 15l6 6';
+const BOOK = 'M12 6C9 4 5 4 3 5v14c2-1 6-1 9 1c3-2 7-2 9-1V5c-2-1-6-1-9 1zM12 6v14';
 
-```tsx
-import React from 'react';
-
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
-
-export const compositionConfig = {
-  id: 'S09_MehnatKaSammohan',
-  durationInSeconds: 28,
-  fps: 30,
-  width: 1920,
-  height: 1080,
-};
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
-};
-
-const S09_MehnatKaSammohan: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Camera: slow orbit-pan
-  const camX = Math.sin(frame * 0.01) * 20;
-  const camScale = interpolate(frame, [0, durationInFrames], [1, 1.05]);
-
-  // Money machine: coins drop loop
-  const dropCoins = Array.from({ length: 6 }).map((_, i) => {
-    const prog = (frame * 0.025 + i * 0.166) % 1;
-    return { y: 300 + prog * 260, op: prog < 0.8 ? 1 : (1 - prog) / 0.2, x: 452 + Math.sin(i * 7) * 26 };
-  });
-
+const Scene20: React.FC = () => {
+  const f = useCurrentFrame();
+  const load = interpolate(f, [180, 240], [0, 130], CL);
+  const ring = interpolate(f, [650, 720], [0, 75], CL);
   return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
+    <Stage v={4} cam={1} hits={[17, 21.5]}>
+      <Pop at={0.2} out={5} x={560} y={560} r={-4} from="left"><Card w={580} h={640} /><Ic d={CAL} s={340} y={-50} /><T y={220} s={70}>सालाना?</T></Pop>
+      <Pop at={1.4} out={5} x={1360} y={560} r={4} from="right"><Card w={580} h={640} c={KRAFT} />{Array.from({ length: 12 }, (_, i) => <rect key={i} x={-220 + (i % 4) * 120} y={-210 + Math.floor(i / 4) * 110} width={90} height={80} fill={Math.floor(f / 6) % 12 === i ? CORAL : CREAM} stroke={INK} strokeWidth={6} />)}<T y={220} s={70}>मासिक?</T></Pop>
 
-      <AbsoluteFill style={{ background: `radial-gradient(circle at ${30 + Math.sin(frame * 0.01) * 8}% 50%, #F0F2C8 0%, #E6E9AF 55%, #CBD084 100%)` }} />
+      <Draw at={5.1} out={8.8} d="M300 900H1100" w={16} />
+      <Pop at={5.2} out={8.8} x={700} y={900}><rect x={-170} y={-420} width={340} height={420} fill={CREAM} stroke={INK} strokeWidth={8} /><rect x={-170} y={-420 - load} width={340} height={load} fill={CORAL} stroke={INK} strokeWidth={8} /><T y={-210}>प्रीमियम</T><T y={-480 - load}>+ लोडिंग?</T></Pop>
+      {[0, 1, 2].map((i) => <Pop key={i} at={6.8 + i * 0.3} out={8.8} x={1460} y={270 + i * 260} from="right"><Card w={460} h={200} c={MUST} tape={false} /><Ic d={PLUS} s={100} x={-120} /><T x={60}>राइडर</T></Pop>)}
 
-      {/* collage half-tone blobs */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.08 }}>
-        <defs>
-          <pattern id="dots09" width="34" height="34" patternUnits="userSpaceOnUse">
-            <circle cx="6" cy="6" r={2.6 + Math.sin(frame * 0.05) * 0.6} fill="#3A3A24" />
-          </pattern>
-        </defs>
-        <circle cx="240" cy="880" r="360" fill="url(#dots09)" />
-        <circle cx="1740" cy="160" r="300" fill="url(#dots09)" />
-      </svg>
+      <Draw at={8.9} out={15} d="M400 900H1520" w={16} />
+      <Pop at={9} out={15} x={660} y={900}><rect x={-180} y={-460} width={360} height={460} fill={MUST} stroke={INK} strokeWidth={8} /><T y={70}>सालाना × 1</T></Pop>
+      <Pop at={9.6} out={15} x={1260} y={900}>{Array.from({ length: 12 }, (_, i) => f > 288 + i * 5 && <rect key={i} x={-180} y={-(i + 1) * 44} width={360} height={44} fill={i % 2 ? CREAM : KRAFT} stroke={INK} strokeWidth={5} />)}<T y={70}>मासिक × 12</T></Pop>
+      <Pop at={12} out={15} x={960} y={300}><Badge d="M4 9h15l-4-4M20 15H5l4 4" r={130} /><T y={-200} s={80} h>तुलना करें</T></Pop>
 
-      {/* drifting rectangles */}
-      {[0, 1].map((i) => (
-        <div key={i} style={{
-          position: 'absolute', left: i === 0 ? 1150 : 60, top: i === 0 ? 700 : 100,
-          width: 520, height: 300, border: '4px solid #3A3A24', opacity: 0.07,
-          transform: `rotate(${(i === 0 ? -7 : 10) + Math.sin(frame * 0.009 + i) * 2}deg) scale(${1 + Math.sin(frame * 0.018 + i) * 0.03})`,
-        }} />
-      ))}
+      <Pop at={15.1} out={21.3} x={960} y={400}><g transform={`rotate(${Math.sin(f / 14) * 8})`}>
+        <path d="M-380 0L-220-190H380V190H-220Z" fill={CREAM} stroke={INK} strokeWidth={14} /><circle cx={-230} r={34} fill={BG} stroke={INK} strokeWidth={8} /><T x={80} s={200}>₹</T></g></Pop>
+      <Draw at={17} out={21.3} d="M620 170L1300 640M1300 170L620 640" c={CORAL} w={48} />
+      <Pop at={17.2} out={21.3} x={960} y={850} from="stamp"><Card w={1100} h={190} c={CORAL} /><T c={CREAM} s={84} h>सिर्फ सस्ता मत देखें</T></Pop>
 
-      {/* particles */}
-      {Array.from({ length: 12 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: seededRandom(i + 61) * 1920,
-          top: (seededRandom(i + 24) * 1080 + frame * 0.35) % 1080,
-          width: 6, height: 6, background: '#B5B97A', opacity: 0.5, borderRadius: '50%',
-        }} />
-      ))}
-
-      <AbsoluteFill style={{ transform: `translateX(${camX}px) scale(${camScale})` }}>
-
-        {/* LEFT: the money machine card */}
-        <div style={{
-          position: 'absolute', left: 150, top: 170, width: 640, height: 700,
-          background: '#F4F2F2', border: '4px solid #000000', boxShadow: '14px 14px 0 #3A3A24',
-          transform: `rotate(-1.4deg) translateY(${interpolate(sp(20), [0, 1], [120, 0])}px)`, opacity: sp(20),
-        }}>
-          <div style={{ fontFamily: 'Yantra One', fontSize: 56, color: '#000000', textAlign: 'center', marginTop: 30 }}>
-            मालिकाना हक़ की मशीन
-          </div>
-          {/* machine body */}
-          <svg width="560" height="360" style={{ display: 'block', margin: '20px auto 0' }}>
-            <rect x="150" y="40" width="260" height="150" rx="14" fill="#1C1C1C" stroke="#000000" strokeWidth="5" />
-            {/* rotating gear */}
-            <g transform={`translate(280 115) rotate(${frame * 1.6})`}>
-              {Array.from({ length: 8 }).map((_, i) => (
-                <rect key={i} x="-8" y="-52" width="16" height="20" fill="#B5B97A" transform={`rotate(${i * 45})`} />
-              ))}
-              <circle r="36" fill="#B5B97A" /><circle r="14" fill="#1C1C1C" />
-            </g>
-            <rect x="250" y="190" width="60" height="16" fill="#3A3A24" />
-            {/* share certificate slot label */}
-            <text x="280" y="240" textAnchor="middle" fontFamily="Noto Sans Devanagari" fontWeight="800" fontSize="30" fill="#3A3A24">
-              शेयर • बिज़नेस • संपत्ति
-            </text>
-          </svg>
-          {/* dropping coins */}
-          {dropCoins.map((c, i) => (
-            <svg key={i} width="44" height="44" style={{ position: 'absolute', left: c.x - 155, top: c.y - 160, opacity: c.op }}>
-              <circle cx="22" cy="22" r="19" fill="#B5B97A" stroke="#3A3A24" strokeWidth="3" />
-              <text x="22" y="31" textAnchor="middle" fontFamily="Inter" fontWeight="800" fontSize="24" fill="#1C1C1C">₹</text>
-            </svg>
-          ))}
-          {/* sleeping moon — paisa aata rahe */}
-          <svg width="90" height="90" style={{ position: 'absolute', right: 40, top: 120, transform: `rotate(${Math.sin(frame * 0.04) * 8}deg)`, opacity: sp(200) }}>
-            <path d="M62 10 A34 34 0 1 0 80 62 A26 26 0 0 1 62 10 Z" fill="#3A3A24" />
-          </svg>
-          <div style={{
-            position: 'absolute', bottom: 34, left: 0, right: 0, textAlign: 'center',
-            fontFamily: 'Noto Sans Devanagari', fontWeight: 800, fontSize: 38, color: '#000000', opacity: sp(240),
-          }}>
-            आप सोते रहें — पैसा आता रहे
-          </div>
-        </div>
-
-        {/* RIGHT: the trap — hypnosis spiral card */}
-        <div style={{
-          position: 'absolute', right: 150, top: 170, width: 640, height: 700,
-          background: '#1C1C1C', border: '4px solid #000000', boxShadow: '14px 14px 0 #C4483A',
-          transform: `rotate(1.4deg) translateY(${interpolate(sp(320), [0, 1], [120, 0])}px)`, opacity: sp(320),
-        }}>
-          <div style={{
-            fontFamily: 'Yantra One', fontSize: 56, color: '#C4483A', textAlign: 'center', marginTop: 30,
-            transform: `scale(${1 + Math.sin(frame * 0.07) * 0.015})`,
-          }}>
-            जाल: मेहनत का सम्मोहन
-          </div>
-          {/* hypnotic spiral */}
-          <svg width="360" height="360" viewBox="-180 -180 360 360" style={{ display: 'block', margin: '26px auto 0', transform: `rotate(${frame * 2.2}deg)` }}>
-            {Array.from({ length: 5 }).map((_, i) => (
-              <circle key={i} r={30 + i * 32} fill="none" stroke={i % 2 === 0 ? '#C4483A' : '#9E9E9E'}
-                strokeWidth="14" strokeDasharray={`${(30 + i * 32) * 3.7} ${(30 + i * 32) * 2.6}`} />
-            ))}
-          </svg>
-          <div style={{
-            fontFamily: 'Noto Sans Devanagari', fontWeight: 700, fontSize: 36, color: '#F4F2F2',
-            textAlign: 'center', padding: '26px 50px 0', opacity: sp(420),
-          }}>
-            नशा: पैसा सिर्फ़ हाज़री लगाने से मिलता है
-          </div>
-          <div style={{
-            margin: '20px auto 0', width: 'fit-content',
-            background: '#C4483A', color: '#F4F2F2', fontFamily: 'JetBrains Mono', fontWeight: 700,
-            fontSize: 30, padding: '8px 24px', transform: `scale(${sp(500, { damping: 8 })})`,
-          }}>
-            घंटे बेचो → शिफ्ट लगाओ → सीढ़ी चढ़ो → repeat
-          </div>
-        </div>
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
-    </AbsoluteFill>
+      <Pop at={21.4} out={29.3} x={f < 735 ? 960 : 430} y={540}>
+        <circle r={300} fill={CREAM} stroke={INK} strokeWidth={10} />
+        <circle r={220} fill="none" stroke={KRAFT} strokeWidth={90} />
+        <circle r={220} fill="none" stroke={OLIVE} strokeWidth={90} pathLength={100} strokeDasharray={`${ring} 100`} transform="rotate(-90)" />
+        <Ic d={SHIELD} s={220} /><T y={370} s={70} h>क्लेम सेटलमेंट</T></Pop>
+      <Pop at={24.5} x={1290} y={360} r={3} from="right"><Card w={880} h={500} tape={false} />
+        <rect x={-440} y={-250} width={880} height={80} fill={INK} />{[0, 1, 2].map((i) => <circle key={i} cx={-390 + i * 50} cy={-210} r={16} fill={[CORAL, MUST, BG][i]} />)}
+        <T y={-70} s={80}>% रेश्यो</T><rect x={-330} y={30} width={660} height={34} fill={KRAFT} /><rect x={-330} y={110} width={460} height={34} fill={KRAFT} /><T y={200} s={44}>कंपनी वेबसाइट</T></Pop>
+      <Pop at={26.6} x={1290} y={850} from="down"><Card w={880} h={250} c={MUST} /><Ic d={BOOK} s={180} x={-280} /><T x={90} y={-35} s={60}>IRDAI</T><T x={90} y={50} s={50}>सालाना रिपोर्ट</T></Pop>
+      <Pop at={27.5} x={1600 + Math.sin(f / 10) * 70} y={470}><Ic d={LENS} s={300} c={CORAL} w={2.4} /></Pop>
+    </Stage>
   );
 };
-
-export default S09_MehnatKaSammohan;
-```
-
-```tsx
-import React from 'react';
-
-import { useCurrentFrame, useVideoConfig, interpolate, Easing, spring, AbsoluteFill } from 'remotion';
-
-export const compositionConfig = {
-  id: 'S10_AapKhudMachine',
-  durationInSeconds: 28,
-  fps: 30,
-  width: 1920,
-  height: 1080,
-};
-
-const seededRandom = (seed: number): number => {
-  const x = Math.sin(seed * 9999) * 10000;
-  return x - Math.floor(x);
-};
-
-const S10_AapKhudMachine: React.FC = () => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
-
-  const sp = (delay: number, config?: object) =>
-    spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 12, mass: 0.4, stiffness: 120, ...config } });
-
-  const exitOp = interpolate(frame, [durationInFrames - 15, durationInFrames], [1, 0], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
-  });
-
-  // Beat: machine runs (0-260) → STOP slam (260) → comparison (420+)
-  const stopped = frame >= 260;
-  const gearRot = stopped ? 260 * 1.8 : frame * 1.8;
-  const stopS = sp(260, { damping: 7, stiffness: 240 });
-  const shake = frame > 264 && frame < 280 ? Math.sin(frame * 3.4) * (280 - frame) * 1 : 0;
-  const camScale = interpolate(frame, [0, 260, 300, durationInFrames], [1.06, 1.1, 1, 1.03]);
-
-  // coin flow — stops when machine stops
-  const coinOp = stopped ? interpolate(frame, [260, 290], [1, 0], { extrapolateRight: 'clamp' }) : 1;
-
-  return (
-    <AbsoluteFill style={{ backgroundColor: '#E6E9AF', overflow: 'hidden', opacity: exitOp }}>
-      {/* Gradient + Shape Layers + Texture + Particles + Content + Vignette + Watermark */}
-
-      <AbsoluteFill style={{ background: 'linear-gradient(180deg, #F0F2C8 0%, #E6E9AF 55%, #CBD084 100%)' }} />
-
-      {/* collage broken-gear shapes */}
-      {[0, 1, 2].map((i) => (
-        <svg key={i} width="300" height="300" viewBox="-150 -150 300 300" style={{
-          position: 'absolute', left: [80, 1560, 900][i], top: [90, 680, -120][i], opacity: 0.06,
-          transform: `rotate(${frame * (i % 2 === 0 ? 0.2 : -0.2)}deg)`,
-        }}>
-          {Array.from({ length: 8 }).map((_, k) => (
-            <rect key={k} x="-12" y="-140" width="24" height="34" fill="#3A3A24" transform={`rotate(${k * 45})`} />
-          ))}
-          <circle r="104" fill="none" stroke="#3A3A24" strokeWidth="26" />
-        </svg>
-      ))}
-
-      {/* scanline texture */}
-      <svg width="1920" height="1080" style={{ position: 'absolute', opacity: 0.05 }}>
-        <defs>
-          <pattern id="scan10" width="1920" height="14" patternUnits="userSpaceOnUse">
-            <rect width="1920" height="4" fill="#3A3A24" />
-          </pattern>
-        </defs>
-        <rect width="1920" height="1080" fill="url(#scan10)" transform={`translateY(${(frame * 0.5) % 14}px)`} />
-      </svg>
-
-      {/* particles */}
-      {Array.from({ length: 10 }).map((_, i) => (
-        <div key={`p-${i}`} style={{
-          position: 'absolute',
-          left: seededRandom(i + 88) * 1920 + Math.sin(frame * 0.03 + i) * 18,
-          top: (seededRandom(i + 46) * 1080 - frame * 0.3 + 1080) % 1080,
-          width: 5, height: 5, background: '#C4483A', opacity: 0.16,
-        }} />
-      ))}
-
-      <AbsoluteFill style={{ transform: `scale(${camScale}) translateX(${shake}px)`, justifyContent: 'center', alignItems: 'center' }}>
-
-        {/* Headline */}
-        <div style={{
-          position: 'absolute', top: 70,
-          fontFamily: 'Yantra One', fontSize: 96, color: '#000000',
-          transform: `translateY(${interpolate(sp(6), [0, 1], [-120, 0])}px) rotate(-1deg)`,
-          borderBottom: '10px solid #C4483A', paddingBottom: 6,
-        }}>
-          सम्मोहन के अंदर — मशीन आप ख़ुद हैं
-        </div>
-
-        {/* Central human-gear graphic */}
-        <svg width="420" height="380" viewBox="-210 -190 420 380" style={{ marginTop: -40, transform: `scale(${sp(40)})` }}>
-          {/* human silhouette */}
-          <circle cx="0" cy="-120" r="42" fill="#1C1C1C" />
-          <rect x="-52" y="-70" width="104" height="150" rx="30" fill="#1C1C1C" />
-          {/* gear as belly — the engine */}
-          <g transform={`translate(0 5) rotate(${gearRot})`}>
-            {Array.from({ length: 8 }).map((_, k) => (
-              <rect key={k} x="-9" y="-62" width="18" height="22" fill={stopped ? '#9E9E9E' : '#B5B97A'} transform={`rotate(${k * 45})`} />
-            ))}
-            <circle r="44" fill={stopped ? '#9E9E9E' : '#B5B97A'} />
-            <circle r="16" fill="#1C1C1C" />
-          </g>
-          {/* coins flying out right — stop when stopped */}
-          {Array.from({ length: 5 }).map((_, i) => {
-            const prog = (frame * 0.03 + i * 0.2) % 1;
-            return (
-              <g key={i} opacity={coinOp * (prog < 0.85 ? 1 : (1 - prog) / 0.15)} transform={`translate(${70 + prog * 150} ${-prog * 60 + Math.sin(prog * 8) * 8})`}>
-                <circle r="16" fill="#B5B97A" stroke="#3A3A24" strokeWidth="3" />
-                <text y="8" textAnchor="middle" fontFamily="Inter" fontWeight="800" fontSize="20" fill="#1C1C1C">₹</text>
-              </g>
-            );
-          })}
-        </svg>
-
-        {/* STOP slam */}
-        <div style={{
-          position: 'absolute', top: 300, right: 320,
-          transform: `scale(${interpolate(stopS, [0, 1], [3, 1])}) rotate(-6deg)`, opacity: stopS,
-          background: '#C4483A', color: '#F4F2F2', fontFamily: 'Yantra One',
-          fontSize: 72, padding: '14px 40px', border: '6px solid #000000', boxShadow: '10px 10px 0 #000000',
-        }}>
-          आप रुके = पैसा रुका
-        </div>
-
-        {/* comparison cards */}
-        <div style={{ position: 'absolute', bottom: 90, display: 'flex', gap: 46 }}>
-          <div style={{
-            width: 560, background: '#F4F2F2', border: '4px solid #000000', padding: '26px 34px',
-            boxShadow: '10px 10px 0 #3A3A24',
-            transform: `rotate(-1.6deg) translateY(${interpolate(sp(430), [0, 1], [240, 0])}px)`,
-          }}>
-            <div style={{ fontFamily: 'Yantra One', fontSize: 50, color: '#C4483A' }}>55 साल — पूरा शोर</div>
-            <div style={{ fontFamily: 'Noto Sans Devanagari', fontWeight: 700, fontSize: 36, color: '#000000', marginTop: 8 }}>
-              30 साल कमाई • बड़ा घर • गाड़ियाँ — पर रुक नहीं सकता
-            </div>
-            {/* draining bar micro-anim */}
-            <div style={{ height: 16, background: '#D6DA98', marginTop: 18 }}>
-              <div style={{ height: '100%', background: '#C4483A', width: `${interpolate(sp(500), [0, 1], [86, 12])}%` }} />
-            </div>
-          </div>
-          <div style={{
-            width: 560, background: '#1C1C1C', border: '4px solid #000000', padding: '26px 34px',
-            boxShadow: '10px 10px 0 #B5B97A',
-            transform: `rotate(1.6deg) translateY(${interpolate(sp(470), [0, 1], [240, 0])}px)`,
-          }}>
-            <div style={{ fontFamily: 'Yantra One', fontSize: 50, color: '#B5B97A' }}>ख़ामोश करोड़पति</div>
-            <div style={{ fontFamily: 'Noto Sans Devanagari', fontWeight: 700, fontSize: 36, color: '#F4F2F2', marginTop: 8 }}>
-              दो मकान दूर • कोई शोर नहीं • मशीनें उसके लिए काम करती हैं
-            </div>
-            {/* growing bar micro-anim */}
-            <div style={{ height: 16, background: '#2D2D2D', marginTop: 18 }}>
-              <div style={{ height: '100%', background: '#B5B97A', width: `${interpolate(sp(540), [0, 1], [12, 92])}%` }} />
-            </div>
-          </div>
-        </div>
-      </AbsoluteFill>
-
-      <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(58,58,36,0.28) 100%)', pointerEvents: 'none' }} />
-
-      <div style={{
-        position: 'absolute', bottom: 30, right: 45,
-        fontFamily: 'Inter', fontSize: 22, fontWeight: 600,
-        color: '#9E9E9E', opacity: interpolate(frame, [0, 60], [0.8, 0.3], { extrapolateRight: 'clamp' }),
-      }}>
-        ProBuffet HQ
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-export default S10_AapKhudMachine;
+export default Scene20;
 ```
 
